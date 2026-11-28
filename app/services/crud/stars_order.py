@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -10,7 +9,6 @@ from enum import StrEnum
 from typing import Any, Awaitable, Optional, cast
 from uuid import uuid4
 
-from aiohttp import ClientError
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -22,7 +20,6 @@ from app.enums.stars_order import (
 from app.models.config import AppConfig
 from app.models.dto.balance_topup import BalanceTopupDto
 from app.models.dto.stars_order import StarsOrderDto
-from app.models.sql.balance_topup import BalanceTopup
 from app.models.sql.stars_order import StarsOrder
 from app.services.crud.base import CrudService
 from app.services.crud.stars_order_support import (
@@ -46,6 +43,7 @@ from app.services.crud.stars_order_support import (
 from app.services.crud.stars_order_support import (
     build_platega_payload as build_platega_payload_support,
 )
+from app.services.crud.stars_order_support import cancellations as cancellation_support
 from app.services.crud.stars_order_support import (
     create_and_attach_invoice as create_and_attach_invoice_support,
 )
@@ -130,6 +128,7 @@ from app.services.crud.stars_order_support import (
 from app.services.crud.stars_order_support import (
     provider_currency as provider_currency_support,
 )
+from app.services.crud.stars_order_support import topups as topup_support
 from app.services.crud.stars_order_support import (
     verify_order as verify_order_support,
 )
@@ -513,26 +512,14 @@ class StarsOrderService(CrudService):
         user_id: int,
         amount_cents: int,
     ) -> StarsOrderDto:
-        if provider == StarsPaymentProvider.BALANCE:
-            raise ProviderUnavailableError("Balance provider is not supported for top-up orders.")
-        if provider not in EXTERNAL_PAYMENT_PROVIDERS:
-            raise ProviderUnavailableError(f"{provider.value} payment is not supported.")
-        self._ensure_provider_configured(provider=provider)
-        prepared = await self._prepare_external_order_payload(
-            user_id=user_id,
-            recipient_username="balance",
-            stars_count=0,
-            product_type=StarsOrderProductType.TOPUP,
-            premium_months=None,
-            forced_amount_cents=amount_cents,
-            recipient_user_id=None,
-            validation_error_cls=ValidationError,
-        )
-        return await self._create_external_topup(
-            user_id=user_id,
+        return await topup_support.create_topup_order(
+            service=self,
             provider=provider,
-            amount_cents=prepared.amount_cents,
-            description=prepared.description,
+            user_id=user_id,
+            amount_cents=amount_cents,
+            provider_unavailable_error_cls=ProviderUnavailableError,
+            validation_error_cls=ValidationError,
+            stars_order_error_cls=StarsOrderError,
         )
 
     async def _create_balance_product_order(
@@ -560,48 +547,8 @@ class StarsOrderService(CrudService):
             balance_in_progress_error_cls=BalanceOrderInProgressError,
         )
 
-    async def _create_topup_record(
-        self,
-        *,
-        user_id: int,
-        amount_cents: int,
-        payment_provider: StarsPaymentProvider,
-        payment_currency: str,
-        status: StarsOrderStatus,
-        auto_product_type: StarsOrderProductType | None = None,
-        auto_recipient_username: str | None = None,
-        auto_stars_count: int = 0,
-        auto_premium_months: int | None = None,
-        auto_recipient_user_id: int | None = None,
-    ) -> BalanceTopupDto:
-        if auto_product_type == StarsOrderProductType.GIFT:
-            raise ValidationError("Unsupported order product type.")
-        topup = BalanceTopup(
-            user_id=user_id,
-            amount_cents=amount_cents,
-            payment_provider=payment_provider.value,
-            payment_currency=payment_currency,
-            status=status.value,
-            auto_product_type=auto_product_type.value if auto_product_type is not None else None,
-            auto_recipient_username=auto_recipient_username,
-            auto_stars_count=auto_stars_count,
-            auto_premium_months=auto_premium_months,
-            auto_recipient_user_id=auto_recipient_user_id,
-        )
-        async with SQLSessionContext(session_pool=self.session_pool) as (_repository, uow):
-            await uow.commit(topup)
-        return topup.dto()
-
     async def _update_topup(self, *, topup_id: int, **data: Any) -> BalanceTopupDto | None:
-        serialized = {
-            key: value.value if isinstance(value, StrEnum) else value
-            for key, value in data.items()
-        }
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            updated = await repository.balance_topups.update(topup_id=topup_id, **serialized)
-            if updated is None:
-                return None
-            return updated.dto()
+        return await topup_support.update_topup(service=self, topup_id=topup_id, **data)
 
     async def _transition_topup_status(
         self,
@@ -611,20 +558,13 @@ class StarsOrderService(CrudService):
         to_status: StarsOrderStatus,
         **data: Any,
     ) -> BalanceTopupDto | None:
-        serialized = {
-            key: value.value if isinstance(value, StrEnum) else value
-            for key, value in data.items()
-        }
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            updated = await repository.balance_topups.update_if_status(
-                topup_id=topup_id,
-                current_statuses=from_statuses,
-                status=to_status.value,
-                **serialized,
-            )
-            if updated is None:
-                return None
-            return updated.dto()
+        return await topup_support.transition_topup_status(
+            service=self,
+            topup_id=topup_id,
+            from_statuses=from_statuses,
+            to_status=to_status,
+            **data,
+        )
 
     async def _create_and_attach_topup_invoice(
         self,
@@ -660,55 +600,21 @@ class StarsOrderService(CrudService):
         auto_premium_months: int | None = None,
         auto_recipient_user_id: int | None = None,
     ) -> StarsOrderDto:
-        self._validate_provider_min_payment_amount(
-            provider=provider,
-            amount_cents=amount_cents,
-        )
-        checkout_pricing = self._build_checkout_pricing(
-            provider=provider,
-            net_amount_cents=amount_cents,
-        )
-        checkout_amount_usd = price_usd_for_cents(checkout_pricing.invoice_amount_cents)
-
-        created = await self._create_topup_record(
+        return await topup_support.create_external_topup(
+            service=self,
             user_id=user_id,
+            provider=provider,
             amount_cents=amount_cents,
-            payment_provider=provider,
-            payment_currency=self._provider_currency(provider=provider),
-            status=StarsOrderStatus.CREATING_PAYMENT,
+            description=description,
+            validation_error_cls=ValidationError,
+            provider_unavailable_error_cls=ProviderUnavailableError,
+            stars_order_error_cls=StarsOrderError,
             auto_product_type=auto_product_type,
             auto_recipient_username=auto_recipient_username,
             auto_stars_count=auto_stars_count,
             auto_premium_months=auto_premium_months,
             auto_recipient_user_id=auto_recipient_user_id,
         )
-
-        try:
-            updated = await self._create_and_attach_topup_invoice(
-                topup=created,
-                provider=provider,
-                user_id=user_id,
-                checkout_pricing=checkout_pricing,
-                checkout_amount_usd=checkout_amount_usd,
-                description=description,
-            )
-        except Exception as error:
-            error_text = str(error).strip() or error.__class__.__name__
-            await self._update_topup(
-                topup_id=created.id,
-                status=StarsOrderStatus.FAILED,
-                failed_at=datetime_now(),
-                error_message=error_text,
-            )
-            if isinstance(error, ValidationError):
-                raise
-            if isinstance(error, (asyncio.TimeoutError, TimeoutError, ClientError)):
-                raise ProviderUnavailableError("Payment provider is unavailable.") from error
-            raise StarsOrderError("Failed to create payment invoice.") from error
-
-        if updated is None:
-            raise StarsOrderError("Failed to persist top-up invoice.")
-        return self._topup_to_order_dto(topup=updated)
 
     async def _prepare_balance_order_payload(
         self,
@@ -772,15 +678,10 @@ class StarsOrderService(CrudService):
         )
 
     async def _get_topup(self, *, topup_id: int) -> BalanceTopupDto | None:
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            topup = await repository.balance_topups.get(topup_id=topup_id)
-            if topup is None:
-                return None
-            return topup.dto()
+        return await topup_support.get_topup(service=self, topup_id=topup_id)
 
     async def _is_topup_paid(self, *, topup: BalanceTopupDto) -> tuple[bool, str]:
-        topup_order = self._topup_to_order_dto(topup=topup)
-        return await self._is_order_paid(order=topup_order)
+        return await topup_support.is_topup_paid(service=self, topup=topup)
 
     async def _fulfill_paid_topup(self, *, topup_id: int) -> StarsOrderDto:
         return await fulfill_paid_topup_support(
@@ -798,89 +699,14 @@ class StarsOrderService(CrudService):
         )
 
     async def cancel_open_order(self, *, user_id: int) -> Optional[StarsOrderDto]:
-        open_order = await self.get_open_order(user_id=user_id)
-        if open_order is None:
-            return None
-        if open_order.status not in {
-            StarsOrderStatus.CREATING_PAYMENT,
-            StarsOrderStatus.PENDING_PAYMENT,
-        }:
-            return open_order
-        topup_id = self._decode_topup_order_id(order_id=open_order.id)
-        if topup_id is not None:
-            canceled_topup = await self._transition_topup_status(
-                topup_id=topup_id,
-                from_statuses=[
-                    StarsOrderStatus.CREATING_PAYMENT,
-                    StarsOrderStatus.PENDING_PAYMENT,
-                ],
-                to_status=StarsOrderStatus.CANCELED,
-                canceled_at=datetime_now(),
-            )
-            if canceled_topup is not None:
-                return self._topup_to_order_dto(topup=canceled_topup)
-            latest_topup = await self._get_topup(topup_id=topup_id)
-            if latest_topup is None:
-                return None
-            return self._topup_to_order_dto(topup=latest_topup)
-        return await self._update_order(
-            order_id=open_order.id,
-            status=StarsOrderStatus.CANCELED,
-            canceled_at=datetime_now(),
-        )
+        return await cancellation_support.cancel_open_order(service=self, user_id=user_id)
 
     async def cancel_order(self, *, user_id: int, order_id: int) -> Optional[StarsOrderDto]:
-        topup_id = self._decode_topup_order_id(order_id=order_id)
-        if topup_id is not None:
-            topup = await self._get_topup(topup_id=topup_id)
-            if topup is None or topup.user_id != user_id:
-                return None
-            if topup.status not in {
-                StarsOrderStatus.CREATING_PAYMENT,
-                StarsOrderStatus.PENDING_PAYMENT,
-            }:
-                return self._topup_to_order_dto(topup=topup)
-            canceled = await self._transition_topup_status(
-                topup_id=topup.id,
-                from_statuses=[
-                    StarsOrderStatus.CREATING_PAYMENT,
-                    StarsOrderStatus.PENDING_PAYMENT,
-                ],
-                to_status=StarsOrderStatus.CANCELED,
-                canceled_at=datetime_now(),
-            )
-            if canceled is not None:
-                return self._topup_to_order_dto(topup=canceled)
-            latest = await self._get_topup(topup_id=topup.id)
-            if latest is None or latest.user_id != user_id:
-                return None
-            return self._topup_to_order_dto(topup=latest)
-
-        order = await self.get(order_id=order_id)
-        if order is None or order.user_id != user_id:
-            return None
-        if order.status not in {
-            StarsOrderStatus.CREATING_PAYMENT,
-            StarsOrderStatus.PENDING_PAYMENT,
-        }:
-            return order
-
-        canceled_order = await self._transition_order_status(
-            order_id=order.id,
-            from_statuses=[
-                StarsOrderStatus.CREATING_PAYMENT,
-                StarsOrderStatus.PENDING_PAYMENT,
-            ],
-            to_status=StarsOrderStatus.CANCELED,
-            canceled_at=datetime_now(),
+        return await cancellation_support.cancel_order(
+            service=self,
+            user_id=user_id,
+            order_id=order_id,
         )
-        if canceled_order is not None:
-            return canceled_order
-
-        latest_order = await self.get(order_id=order.id)
-        if latest_order is None or latest_order.user_id != user_id:
-            return None
-        return latest_order
 
     async def verify_open_order(self, *, user_id: int) -> PaymentCheckResult:
         open_order = await self.get_open_order(user_id=user_id)
