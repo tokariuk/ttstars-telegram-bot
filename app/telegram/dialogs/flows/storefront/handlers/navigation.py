@@ -69,14 +69,6 @@ async def show_menu(_: CallbackQuery, __: Button, dialog_manager: DialogManager)
     await dialog_manager.switch_to(StorefrontSG.menu, show_mode=ShowMode.EDIT)
 
 
-
-
-
-
-
-
-
-
 async def show_stars_amount(_: CallbackQuery, __: Button, dialog_manager: DialogManager) -> None:
     clear_notice(dialog_manager)
     await dialog_manager.switch_to(StorefrontSG.stars_amount, show_mode=ShowMode.EDIT)

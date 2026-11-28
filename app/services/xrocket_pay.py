@@ -176,13 +176,10 @@ class XRocketPayService:
             callback_payload = callback.get("payload")
         embedded_payment_payload: str | None = None
         if isinstance(callback_payload, dict):
-            embedded_payment_payload = self._extract_string(
-                callback_payload.get("paymentPayload")
-            )
+            embedded_payment_payload = self._extract_string(callback_payload.get("paymentPayload"))
         return XRocketWebhookEvent(
             payment_payload=(
-                self._extract_string(invoice.get("clientInvoiceId"))
-                or embedded_payment_payload
+                self._extract_string(invoice.get("clientInvoiceId")) or embedded_payment_payload
             ),
             invoice_id=self._extract_string(invoice.get("id")),
             status=status,

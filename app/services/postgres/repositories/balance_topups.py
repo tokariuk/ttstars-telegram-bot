@@ -173,9 +173,7 @@ class BalanceTopupsRepository(BaseRepository):
         result = await self.session.scalar(query)
         return int(result or 0)
 
-    async def count_completed_since(
-        self, *, since: datetime, include_linked: bool = True
-    ) -> int:
+    async def count_completed_since(self, *, since: datetime, include_linked: bool = True) -> int:
         query = select(func.count(BalanceTopup.id)).where(
             and_(
                 BalanceTopup.status == StarsOrderStatus.COMPLETED.value,

@@ -157,8 +157,6 @@ def _prepare_external_premium_payload(
     )
 
 
-
-
 def _prepare_external_topup_payload(
     *,
     user_id: int,

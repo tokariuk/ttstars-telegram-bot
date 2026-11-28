@@ -15,9 +15,7 @@ class AdminStatsRepositoryTests(unittest.IsolatedAsyncioTestCase):
         session.execute.return_value.all = Mock(return_value=[])
         repository = StarsOrdersRepository(session=session)
 
-        await repository.activity_by_day_since(
-            since=datetime(2026, 9, 15, tzinfo=UTC)
-        )
+        await repository.activity_by_day_since(since=datetime(2026, 9, 15, tzinfo=UTC))
 
         statement = str(session.execute.await_args.args[0])
         for column in (
@@ -86,11 +84,14 @@ class AdminStatsRepositoryTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
 
-        self.assertEqual([point.date.isoformat() for point in points], [
-            "2026-10-12",
-            "2026-10-13",
-            "2026-10-14",
-        ])
+        self.assertEqual(
+            [point.date.isoformat() for point in points],
+            [
+                "2026-10-12",
+                "2026-10-13",
+                "2026-10-14",
+            ],
+        )
         self.assertEqual(points[0].created, 3)
         self.assertEqual(points[0].completed, 2)
         self.assertEqual(points[0].revenue_cents, 200)
@@ -103,9 +104,7 @@ class AdminStatsRepositoryTests(unittest.IsolatedAsyncioTestCase):
         repository = StarsOrdersRepository(session=session)
 
         await repository.count_completed_since(since=datetime(2026, 10, 12, tzinfo=UTC))
-        await repository.sum_completed_amount_since(
-            since=datetime(2026, 10, 12, tzinfo=UTC)
-        )
+        await repository.sum_completed_amount_since(since=datetime(2026, 10, 12, tzinfo=UTC))
 
         statements = [str(call.args[0]) for call in session.scalar.await_args_list]
         self.assertEqual(len(statements), 2)

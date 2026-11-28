@@ -858,7 +858,6 @@ class StarsOrderService(CrudService):
             auto_premium_months=prepared.premium_months,
         )
 
-
     async def create_topup_order(
         self,
         *,
@@ -1457,7 +1456,6 @@ class StarsOrderService(CrudService):
             provider_reference=transaction_id,
         )
 
-
     async def process_heleket_webhook_invoice(
         self,
         *,
@@ -1971,11 +1969,9 @@ end
             min_amount_text=min_amount_text,
         )
 
-
     @staticmethod
     def _build_platega_payload(*, local_order_id: int) -> str:
         return build_platega_payload_support(local_order_id=local_order_id)
-
 
     @staticmethod
     def _build_heleket_order_id(*, local_order_id: int) -> str:

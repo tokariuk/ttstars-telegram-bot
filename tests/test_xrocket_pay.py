@@ -28,9 +28,7 @@ class RecordingXRocketPayService(XRocketPayService):
         json: dict[str, Any] | None = None,
         params: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        self.requests.append(
-            {"method": method, "path": path, "json": json, "params": params}
-        )
+        self.requests.append({"method": method, "path": path, "json": json, "params": params})
         return self.responses.pop(0)
 
 

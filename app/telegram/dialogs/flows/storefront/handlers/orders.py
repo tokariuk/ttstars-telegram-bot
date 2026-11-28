@@ -95,8 +95,6 @@ async def _pay_topup_order(
     )
 
 
-
-
 async def _pay_stars_with_provider(
     *,
     callback: CallbackQuery,
@@ -154,7 +152,6 @@ async def _pay_topup_with_provider(
             )
         ),
     )
-
 
     # fmt: on
 
@@ -263,7 +260,6 @@ pay_topup_with_heleket = _bind_provider_handler(
     handler=_pay_topup_with_provider,
     provider=StarsPaymentProvider.HELEKET_PAY,
 )
-
 
 
 __all__ = [

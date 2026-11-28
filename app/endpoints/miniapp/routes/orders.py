@@ -34,6 +34,7 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 
 IdempotencyKey = Annotated[Optional[str], Header(alias="Idempotency-Key")]
 
+
 @router.post("/quote", summary="Preview the checkout total (incl. fees) without creating an order")
 async def quote_order(
     payload: QuoteRequest,

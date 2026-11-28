@@ -262,28 +262,6 @@ def selected_topup_amount_cents(dialog_manager: DialogManager) -> int:
     return DEFAULT_TOPUP_CENTS
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def parse_topup_amount_cents(value: str) -> int | None:
     raw = value.strip().replace(" ", "").replace(",", ".")
     if not raw:

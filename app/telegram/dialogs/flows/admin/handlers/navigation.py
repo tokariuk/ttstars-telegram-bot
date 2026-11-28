@@ -123,8 +123,6 @@ async def show_creatives_premium(
     await dialog_manager.switch_to(AdminSG.creatives_premium, show_mode=ShowMode.EDIT)
 
 
-
-
 async def show_creatives_overview(
     _: CallbackQuery,
     __: Button,

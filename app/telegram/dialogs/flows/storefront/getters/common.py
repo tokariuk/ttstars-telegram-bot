@@ -99,6 +99,8 @@ PLACEHOLDER_BANNERS: Final[dict[BANNER_KEY, str]] = {
     "promo": banner_link(text="Promo Codes", bg="4a044e", fg="fdf4ff", font="poppins"),
     "faq": banner_link(text="FAQ", bg="0b3b4d", fg="ecfeff", font="poppins"),
 }
+
+
 @lru_cache(maxsize=1)
 def _assets_root() -> Path:
     current = Path(__file__).resolve()
