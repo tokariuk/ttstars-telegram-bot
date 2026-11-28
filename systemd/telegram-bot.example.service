@@ -1,5 +1,5 @@
 [Unit]
-Description=My Telegram Bot
+Description=TTStars Telegram Bot
 
 [Service]
 User=your_username_here
