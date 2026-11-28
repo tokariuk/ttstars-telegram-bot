@@ -113,7 +113,7 @@ from app.services.crud.stars_order_support import (
 from app.services.crud.stars_order_support import (
     provider_currency as provider_currency_support,
 )
-from app.services.crud.stars_order_support import topups as topup_support
+from app.services.crud.stars_order_support import topup_creation as topup_creation_support
 from app.services.crud.stars_order_support import (
     verify_order as verify_order_support,
 )
@@ -498,7 +498,7 @@ class StarsOrderService(CrudService):
         user_id: int,
         amount_cents: int,
     ) -> StarsOrderDto:
-        return await topup_support.create_topup_order(
+        return await topup_creation_support.create_topup_order(
             service=self,
             provider=provider,
             user_id=user_id,
@@ -534,7 +534,7 @@ class StarsOrderService(CrudService):
         )
 
     async def _update_topup(self, *, topup_id: int, **data: Any) -> BalanceTopupDto | None:
-        return await topup_support.update_topup(service=self, topup_id=topup_id, **data)
+        return await topup_creation_support.update_topup(service=self, topup_id=topup_id, **data)
 
     async def _transition_topup_status(
         self,
@@ -544,7 +544,7 @@ class StarsOrderService(CrudService):
         to_status: StarsOrderStatus,
         **data: Any,
     ) -> BalanceTopupDto | None:
-        return await topup_support.transition_topup_status(
+        return await topup_creation_support.transition_topup_status(
             service=self,
             topup_id=topup_id,
             from_statuses=from_statuses,
@@ -586,7 +586,7 @@ class StarsOrderService(CrudService):
         auto_premium_months: int | None = None,
         auto_recipient_user_id: int | None = None,
     ) -> StarsOrderDto:
-        return await topup_support.create_external_topup(
+        return await topup_creation_support.create_external_topup(
             service=self,
             user_id=user_id,
             provider=provider,
@@ -664,10 +664,10 @@ class StarsOrderService(CrudService):
         )
 
     async def _get_topup(self, *, topup_id: int) -> BalanceTopupDto | None:
-        return await topup_support.get_topup(service=self, topup_id=topup_id)
+        return await topup_creation_support.get_topup(service=self, topup_id=topup_id)
 
     async def _is_topup_paid(self, *, topup: BalanceTopupDto) -> tuple[bool, str]:
-        return await topup_support.is_topup_paid(service=self, topup=topup)
+        return await topup_creation_support.is_topup_paid(service=self, topup=topup)
 
     async def _fulfill_paid_topup(self, *, topup_id: int) -> StarsOrderDto:
         return await fulfill_paid_topup_support(
