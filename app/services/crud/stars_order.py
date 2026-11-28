@@ -56,9 +56,6 @@ from app.services.crud.stars_order_support import (
     create_balance_product_order as create_balance_product_order_support,
 )
 from app.services.crud.stars_order_support import (
-    create_external_order as create_external_order_support,
-)
-from app.services.crud.stars_order_support import (
     create_premium_order as create_premium_order_support,
 )
 from app.services.crud.stars_order_support import (
@@ -910,33 +907,6 @@ class StarsOrderService(CrudService):
             validation_error_cls=ValidationError,
             insufficient_balance_error_cls=InsufficientBalanceError,
             balance_in_progress_error_cls=BalanceOrderInProgressError,
-        )
-
-    async def _create_external_order(
-        self,
-        *,
-        user_id: int,
-        recipient_username: str,
-        stars_count: int,
-        provider: StarsPaymentProvider,
-        product_type: StarsOrderProductType,
-        premium_months: int | None = None,
-        forced_amount_cents: int | None = None,
-        recipient_user_id: int | None = None,
-    ) -> StarsOrderDto:
-        return await create_external_order_support(
-            service=self,
-            user_id=user_id,
-            recipient_username=recipient_username,
-            stars_count=stars_count,
-            provider=provider,
-            product_type=product_type,
-            premium_months=premium_months,
-            forced_amount_cents=forced_amount_cents,
-            recipient_user_id=recipient_user_id,
-            validation_error_cls=ValidationError,
-            provider_unavailable_error_cls=ProviderUnavailableError,
-            stars_order_error_cls=StarsOrderError,
         )
 
     async def _create_topup_record(

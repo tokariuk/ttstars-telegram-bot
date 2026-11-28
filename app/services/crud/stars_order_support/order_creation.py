@@ -112,37 +112,6 @@ async def create_premium_order(
     )
 
 
-async def create_topup_order(
-    *,
-    service: StarsOrderService,
-    provider: StarsPaymentProvider,
-    user_id: int,
-    amount_cents: int,
-    provider_unavailable_error_cls: type[Exception],
-    validation_error_cls: type[Exception],
-    stars_order_error_cls: type[Exception],
-) -> StarsOrderDto:
-    if provider == StarsPaymentProvider.BALANCE:
-        raise provider_unavailable_error_cls(
-            "Balance provider is not supported for top-up orders."
-        )
-    if provider not in EXTERNAL_PAYMENT_PROVIDERS:
-        raise provider_unavailable_error_cls(f"{provider.value} payment is not supported.")
-    service._ensure_provider_configured(provider=provider)
-    return await create_external_order(
-        service=service,
-        user_id=user_id,
-        recipient_username="balance",
-        stars_count=0,
-        provider=provider,
-        product_type=StarsOrderProductType.TOPUP,
-        forced_amount_cents=amount_cents,
-        validation_error_cls=validation_error_cls,
-        provider_unavailable_error_cls=provider_unavailable_error_cls,
-        stars_order_error_cls=stars_order_error_cls,
-    )
-
-
 async def create_balance_product_order(
     *,
     service: StarsOrderService,

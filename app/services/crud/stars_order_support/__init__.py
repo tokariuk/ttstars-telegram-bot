@@ -11,7 +11,6 @@ from .order_creation import (
     create_external_order,
     create_premium_order,
     create_stars_order,
-    create_topup_order,
 )
 from .order_payloads import (
     prepare_balance_order_payload,
@@ -62,7 +61,6 @@ __all__ = [
     "create_external_order",
     "create_premium_order",
     "create_stars_order",
-    "create_topup_order",
     "decode_topup_order_id",
     "encode_topup_order_id",
     "find_topup_for_webhook",
