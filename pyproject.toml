@@ -39,7 +39,7 @@ Repository = "https://github.com/tokariuk/ttstars-telegram-bot.git"
 dev-dependencies = [
     "mypy>=1.19.1",
     "pyright>=1.1.406",
-    "ruff>=0.14.13",
+    "ruff>=0.15.20,<0.16.0",
 ]
 
 [tool.black]
