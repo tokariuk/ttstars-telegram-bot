@@ -3,22 +3,25 @@ from __future__ import annotations
 import asyncio
 import base64
 import hashlib
+import hmac
 import json
 import logging
 import re
 import struct
 import time
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
 import aiohttp
 from nacl.signing import SigningKey
 from pytoniq_core.boc.cell import Cell
-from ton_core import NetworkGlobalID
+from ton_core import NetworkGlobalID, PrivateKey
 from tonutils.clients import TonapiClient
 from tonutils.contracts.wallet import WalletV4R2, WalletV5R1
 
 WalletVersion = Literal["V4R2", "V5R1"]
+
 
 _FRAGMENT_STARS_PAGE: str = "https://fragment.com/stars/buy"
 _FRAGMENT_PREMIUM_PAGE: str = "https://fragment.com/premium/gift"
@@ -730,19 +733,33 @@ class FragmentStarsService:
     def _wallet_class(self) -> type[WalletV4R2] | type[WalletV5R1]:
         return _WALLET_BY_VERSION[self.wallet_version]
 
+    def _derive_wallet(self, client: Any) -> tuple[Any, Any, Any]:
+        if len(self.wallet_mnemonic) != 12:
+            wallet, public, private, *_ = self._wallet_class().from_mnemonic(
+                client=client,
+                mnemonic=self.wallet_mnemonic,
+            )
+            return wallet, public, private
+        phrase = unicodedata.normalize("NFKD", " ".join(self.wallet_mnemonic))
+        seed = hashlib.pbkdf2_hmac("sha512", phrase.encode(), b"mnemonic", 2048)
+        node = hmac.new(b"ed25519 seed", seed, hashlib.sha512).digest()
+        # SLIP-0010: left half is key, right half is chain code.
+        for index in (44, 607, 0):
+            data = b"\x00" + node[:32] + (index | 0x80000000).to_bytes(4, "big")
+            node = hmac.new(node[32:], data, hashlib.sha512).digest()
+        private = PrivateKey(node[:32])
+        wallet = self._wallet_class().from_private_key(client, private)
+        return wallet, private.public_key, private
+
     async def _get_wallet_account(self) -> dict[str, str]:
         return (await self._get_wallet_credentials()).account
 
     async def _get_wallet_credentials(self) -> FragmentWalletCredentials:
         async with TonapiClient(NetworkGlobalID.MAINNET, api_key=self.wallet_api_key) as client:
-            wallet_cls = self._wallet_class()
             wallet: Any
             public_key: Any
             private_key: Any
-            wallet, public_key, private_key, *_ = wallet_cls.from_mnemonic(
-                client=client,  # pyright: ignore[reportArgumentType]
-                mnemonic=self.wallet_mnemonic,
-            )
+            wallet, public_key, private_key = self._derive_wallet(client)
             state_init_boc = wallet.state_init.serialize().to_boc()
 
         account = {
@@ -976,12 +993,8 @@ class FragmentStarsService:
         comment = self._decode_payload(tx_payload)
 
         async with TonapiClient(NetworkGlobalID.MAINNET, api_key=self.wallet_api_key) as client:
-            wallet_cls = self._wallet_class()
             wallet: Any
-            wallet, *_ = wallet_cls.from_mnemonic(
-                client=client,  # pyright: ignore[reportArgumentType]
-                mnemonic=self.wallet_mnemonic,
-            )
+            wallet, *_ = self._derive_wallet(client)
             await wallet.refresh()
             initial_seqno = int(await wallet.seqno())
             balance = int(wallet.balance)
