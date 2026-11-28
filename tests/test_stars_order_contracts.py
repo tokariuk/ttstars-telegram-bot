@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import unittest
 from datetime import UTC, datetime
+from inspect import Parameter, signature
 from typing import Any, cast
 
 from app.enums.stars_order import (
@@ -170,6 +171,39 @@ class StarsOrderWebhookContractTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIs(result, completed)
         self.assertEqual(service.fulfilled_order_id, confirmed.id)
+
+
+class StarsOrderServiceSignatureTests(unittest.TestCase):
+    """Guards the facade: every entry point must bind ``self`` positionally."""
+
+    SERVICE_METHODS: tuple[str, ...] = (
+        "get",
+        "list_recent",
+        "list_admin_page",
+        "create_stars_order",
+        "create_premium_order",
+        "create_topup_order",
+        "cancel_open_order",
+        "cancel_order",
+        "verify_order",
+        "force_fulfill_order",
+        "poll_pending_orders",
+        "poll_pending_provider_orders",
+        "process_ton_invoice_webhook_payment",
+        "process_crypto_webhook_invoice",
+        "process_lzt_webhook_invoice",
+        "process_platega_webhook_payment",
+        "process_heleket_webhook_invoice",
+        "process_xrocket_webhook_invoice",
+    )
+
+    def test_methods_bind_self_positionally(self) -> None:
+        for name in self.SERVICE_METHODS:
+            with self.subTest(method=name):
+                method = getattr(StarsOrderService, name)
+                parameters = list(signature(method).parameters.values())
+                self.assertEqual(parameters[0].name, "self")
+                self.assertIs(parameters[0].kind, Parameter.POSITIONAL_OR_KEYWORD)
 
 
 if __name__ == "__main__":
