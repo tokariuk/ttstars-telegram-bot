@@ -108,22 +108,7 @@ from app.services.crud.stars_order_support import (
     prepare_external_order_payload as prepare_external_order_payload_support,
 )
 from app.services.crud.stars_order_support import (
-    process_crypto_webhook_invoice as process_crypto_webhook_invoice_support,
-)
-from app.services.crud.stars_order_support import (
-    process_heleket_webhook_invoice as process_heleket_webhook_invoice_support,
-)
-from app.services.crud.stars_order_support import (
-    process_lzt_webhook_invoice as process_lzt_webhook_invoice_support,
-)
-from app.services.crud.stars_order_support import (
-    process_platega_webhook_payment as process_platega_webhook_payment_support,
-)
-from app.services.crud.stars_order_support import (
     process_topup_webhook as process_topup_webhook_support,
-)
-from app.services.crud.stars_order_support import (
-    process_xrocket_webhook_invoice as process_xrocket_webhook_invoice_support,
 )
 from app.services.crud.stars_order_support import (
     provider_currency as provider_currency_support,
@@ -135,6 +120,7 @@ from app.services.crud.stars_order_support import (
 from app.services.crud.stars_order_support import (
     verify_topup as verify_topup_support,
 )
+from app.services.crud.stars_order_support import webhook_dispatch as webhook_dispatch_support
 from app.services.crud.stars_order_support import (
     xrocket_callback_url as xrocket_callback_url_support,
 )
@@ -778,74 +764,20 @@ class StarsOrderService(CrudService):
         invoice_id: str | None = None,
         webhook_status: str | None = None,
     ) -> Optional[StarsOrderDto]:
-        normalized_invoice_id = (invoice_id or "").strip()
-        if not normalized_invoice_id:
-            return None
-
-        normalized_status = (webhook_status or "").strip().lower() or None
-        self.ton_pay_service.clear_invoice_status_cache(invoice_id=normalized_invoice_id)
-
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            order_raw = await repository.stars_orders.get_by_provider_reference(
-                provider=StarsPaymentProvider.TON_PAY,
-                provider_reference=normalized_invoice_id,
-            )
-        if order_raw is not None:
-            order = order_raw.dto()
-            if normalized_status is not None and order.provider_status != normalized_status:
-                order = (
-                    await self._update_order(
-                        order_id=order.id,
-                        provider_status=normalized_status,
-                    )
-                    or order
-                )
-            if normalized_status != "paid" or order.status in {
-                StarsOrderStatus.COMPLETED,
-                StarsOrderStatus.FAILED,
-                StarsOrderStatus.CANCELED,
-            }:
-                return order
-            result = await self.verify_order(order_id=order.id)
-            if result.order is not None:
-                return result.order
-            return await self.get(order_id=order.id)
-
-        topup = await self._find_topup_for_webhook(
-            providers=[StarsPaymentProvider.TON_PAY],
-            provider_reference=normalized_invoice_id,
-        )
-        if topup is None:
-            return None
-        if normalized_status != "paid" and normalized_status is not None:
-            updated = await self._update_topup(
-                topup_id=topup.id,
-                provider_status=normalized_status,
-            )
-            return self._topup_to_order_dto(topup=updated or topup)
-        return await self._process_topup_webhook(
-            topup=topup,
-            provider_status=normalized_status,
-            provider_reference=normalized_invoice_id,
-        )
-
-    async def process_crypto_webhook_invoice(self, *, invoice_id: int) -> Optional[StarsOrderDto]:
-        order = await process_crypto_webhook_invoice_support(
+        return await webhook_dispatch_support.process_ton_invoice_webhook_payment(
             service=self,
             invoice_id=invoice_id,
+            webhook_status=webhook_status,
         )
-        if order is not None:
-            return order
-        topup = await self._find_topup_for_webhook(
-            providers=[StarsPaymentProvider.CRYPTO_BOT],
-            provider_invoice_id=invoice_id,
-        )
-        if topup is None:
-            return None
-        return await self._process_topup_webhook(
-            topup=topup,
-            provider_status="paid",
-            provider_invoice_id=invoice_id,
+
+    async def process_crypto_webhook_invoice(
+        self,
+        *,
+        invoice_id: int,
+    ) -> Optional[StarsOrderDto]:
+        return await webhook_dispatch_support.process_crypto_webhook_invoice(
+            service=self,
+            invoice_id=invoice_id,
         )
 
     async def process_lzt_webhook_invoice(
@@ -854,24 +786,10 @@ class StarsOrderService(CrudService):
         invoice_id: int | None = None,
         payment_id: str | None = None,
     ) -> Optional[StarsOrderDto]:
-        order = await process_lzt_webhook_invoice_support(
+        return await webhook_dispatch_support.process_lzt_webhook_invoice(
             service=self,
             invoice_id=invoice_id,
             payment_id=payment_id,
-        )
-        if order is not None:
-            return order
-        topup = await self._find_topup_for_webhook(
-            providers=[StarsPaymentProvider.LZT_PAY],
-            provider_invoice_id=invoice_id,
-            payment_payload=payment_id,
-        )
-        if topup is None:
-            return None
-        return await self._process_topup_webhook(
-            topup=topup,
-            provider_invoice_id=invoice_id,
-            payment_payload=payment_id,
         )
 
     async def process_platega_webhook_payment(
@@ -881,26 +799,11 @@ class StarsOrderService(CrudService):
         payment_payload: str | None = None,
         webhook_status: str | None = None,
     ) -> Optional[StarsOrderDto]:
-        order = await process_platega_webhook_payment_support(
+        return await webhook_dispatch_support.process_platega_webhook_payment(
             service=self,
             transaction_id=transaction_id,
             payment_payload=payment_payload,
             webhook_status=webhook_status,
-        )
-        if order is not None:
-            return order
-        topup = await self._find_topup_for_webhook(
-            providers=[StarsPaymentProvider.PLATEGA_PAY],
-            payment_payload=payment_payload,
-            provider_reference=transaction_id,
-        )
-        if topup is None:
-            return None
-        return await self._process_topup_webhook(
-            topup=topup,
-            provider_status=webhook_status,
-            payment_payload=payment_payload,
-            provider_reference=transaction_id,
         )
 
     async def process_heleket_webhook_invoice(
@@ -910,26 +813,11 @@ class StarsOrderService(CrudService):
         order_id: str | None = None,
         webhook_status: str | None = None,
     ) -> Optional[StarsOrderDto]:
-        order = await process_heleket_webhook_invoice_support(
+        return await webhook_dispatch_support.process_heleket_webhook_invoice(
             service=self,
             invoice_uuid=invoice_uuid,
             order_id=order_id,
             webhook_status=webhook_status,
-        )
-        if order is not None:
-            return order
-        topup = await self._find_topup_for_webhook(
-            providers=[StarsPaymentProvider.HELEKET_PAY],
-            payment_payload=invoice_uuid,
-            provider_reference=order_id,
-        )
-        if topup is None:
-            return None
-        return await self._process_topup_webhook(
-            topup=topup,
-            provider_status=webhook_status,
-            payment_payload=invoice_uuid,
-            provider_reference=order_id,
         )
 
     async def process_xrocket_webhook_invoice(
@@ -939,26 +827,11 @@ class StarsOrderService(CrudService):
         invoice_id: str | None = None,
         webhook_status: str | None = None,
     ) -> Optional[StarsOrderDto]:
-        order = await process_xrocket_webhook_invoice_support(
+        return await webhook_dispatch_support.process_xrocket_webhook_invoice(
             service=self,
             payment_payload=payment_payload,
             invoice_id=invoice_id,
             webhook_status=webhook_status,
-        )
-        if order is not None:
-            return order
-        topup = await self._find_topup_for_webhook(
-            providers=[StarsPaymentProvider.XROCKET_PAY],
-            payment_payload=payment_payload,
-            provider_reference=invoice_id,
-        )
-        if topup is None:
-            return None
-        return await self._process_topup_webhook(
-            topup=topup,
-            provider_status=webhook_status,
-            payment_payload=payment_payload,
-            provider_reference=invoice_id,
         )
 
     async def poll_pending_orders(self, *, limit: int) -> list[PaymentCheckResult]:
