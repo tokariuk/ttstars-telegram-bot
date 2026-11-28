@@ -37,12 +37,15 @@ async def poll_pending_orders(
             provider=provider,
             pending_created_after=pending_created_after,
         )
-    if not pending_orders:
-        return []
+        pending_topups = await repository.balance_topups.list_pending_for_polling(
+            limit=limit,
+            provider=provider,
+            pending_created_after=pending_created_after,
+        )
 
     semaphore = asyncio.Semaphore(service.poll_concurrency)
 
-    async def verify_one(order_id: int) -> PaymentCheckResult | None:
+    async def verify_order_one(order_id: int) -> PaymentCheckResult | None:
         async with semaphore:
             try:
                 return await service.verify_order(order_id=order_id)
@@ -53,8 +56,22 @@ async def poll_pending_orders(
                 )
                 return None
 
+    async def verify_topup_one(topup_id: int) -> PaymentCheckResult | None:
+        async with semaphore:
+            try:
+                return await service.verify_order(
+                    order_id=service._encode_topup_order_id(topup_id=topup_id)
+                )
+            except Exception:
+                logger.exception(
+                    "Failed to verify pending top-up %s in polling loop.",
+                    topup_id,
+                )
+                return None
+
     results = await asyncio.gather(
-        *(verify_one(order.id) for order in pending_orders),
+        *(verify_order_one(order.id) for order in pending_orders),
+        *(verify_topup_one(int(topup.id)) for topup in pending_topups),
     )
     return [result for result in results if result is not None]
 

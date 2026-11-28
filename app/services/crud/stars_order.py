@@ -1136,45 +1136,12 @@ class StarsOrderService(CrudService):
         )
 
     async def poll_pending_orders(self, *, limit: int) -> list[PaymentCheckResult]:
-        pending_created_after = datetime_now() - self.poll_unpaid_max_age
-        order_results = await poll_pending_orders_support(
+        return await poll_pending_orders_support(
             service=self,
             limit=limit,
             logger=logger,
-            pending_created_after=pending_created_after,
+            pending_created_after=datetime_now() - self.poll_unpaid_max_age,
         )
-        if limit <= 0:
-            return order_results
-
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            pending_topups = await repository.balance_topups.list_pending_for_polling(
-                limit=limit,
-                pending_created_after=pending_created_after,
-            )
-        if not pending_topups:
-            return order_results
-
-        semaphore = asyncio.Semaphore(self.poll_concurrency)
-
-        async def verify_topup_one(topup_id: int) -> PaymentCheckResult | None:
-            async with semaphore:
-                try:
-                    return await self.verify_order(
-                        order_id=self._encode_topup_order_id(topup_id=topup_id)
-                    )
-                except Exception:
-                    logger.exception(
-                        "Failed to verify pending top-up %s in polling loop.",
-                        topup_id,
-                    )
-                    return None
-
-        topup_results = await asyncio.gather(
-            *(verify_topup_one(int(topup.id)) for topup in pending_topups),
-        )
-        merged = list(order_results)
-        merged.extend(item for item in topup_results if item is not None)
-        return merged
 
     async def poll_pending_provider_orders(
         self,
@@ -1182,48 +1149,13 @@ class StarsOrderService(CrudService):
         provider: StarsPaymentProvider,
         limit: int,
     ) -> list[PaymentCheckResult]:
-        if limit <= 0:
-            return []
-        pending_created_after = datetime_now() - self.poll_unpaid_max_age
-        order_results = await poll_pending_orders_support(
+        return await poll_pending_orders_support(
             service=self,
             limit=limit,
             logger=logger,
             provider=provider,
-            pending_created_after=pending_created_after,
+            pending_created_after=datetime_now() - self.poll_unpaid_max_age,
         )
-
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            pending_topups = await repository.balance_topups.list_pending_for_polling(
-                limit=limit,
-                provider=provider,
-                pending_created_after=pending_created_after,
-            )
-        if not pending_topups:
-            return order_results
-
-        semaphore = asyncio.Semaphore(self.poll_concurrency)
-
-        async def verify_topup_one(topup_id: int) -> PaymentCheckResult | None:
-            async with semaphore:
-                try:
-                    return await self.verify_order(
-                        order_id=self._encode_topup_order_id(topup_id=topup_id)
-                    )
-                except Exception:
-                    logger.exception(
-                        "Failed to verify pending %s top-up %s in polling loop.",
-                        provider.value,
-                        topup_id,
-                    )
-                    return None
-
-        topup_results = await asyncio.gather(
-            *(verify_topup_one(int(topup.id)) for topup in pending_topups),
-        )
-        merged = list(order_results)
-        merged.extend(item for item in topup_results if item is not None)
-        return merged
 
     async def _is_order_paid(self, *, order: StarsOrderDto) -> tuple[bool, str]:
         return await is_order_paid_support(service=self, order=order)
