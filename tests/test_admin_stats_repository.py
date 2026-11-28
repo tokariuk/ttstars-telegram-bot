@@ -4,7 +4,9 @@ import unittest
 from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock, Mock
 
-from app.services.crud.stars_order import _build_admin_activity_series
+from app.services.crud.stars_order_support.stats import (
+    build_admin_activity_series as _build_admin_activity_series,
+)
 from app.services.postgres.repositories.balance_topups import BalanceTopupsRepository
 from app.services.postgres.repositories.stars_orders import StarsOrdersRepository
 

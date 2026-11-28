@@ -4,7 +4,7 @@ import asyncio
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import timedelta
 from decimal import ROUND_DOWN, Decimal
 from enum import StrEnum
 from typing import Any, Awaitable, Optional, cast
@@ -158,6 +158,40 @@ from app.services.crud.stars_order_support.pricing import (
     parse_money_cents,
     parse_percent,
 )
+from app.services.crud.stars_order_support.queries import (
+    get_open_order as get_open_order_support,
+)
+from app.services.crud.stars_order_support.queries import (
+    get_order as get_order_support,
+)
+from app.services.crud.stars_order_support.queries import (
+    get_order_by_provider_payload as get_order_by_provider_payload_support,
+)
+from app.services.crud.stars_order_support.queries import (
+    get_user_order as get_user_order_support,
+)
+from app.services.crud.stars_order_support.queries import (
+    list_admin_orders_page as list_admin_orders_page_support,
+)
+from app.services.crud.stars_order_support.queries import (
+    list_recent_orders as list_recent_orders_support,
+)
+from app.services.crud.stars_order_support.queries import (
+    list_recent_orders_page as list_recent_orders_page_support,
+)
+from app.services.crud.stars_order_support.queries import (
+    set_checkout_message_id as set_checkout_message_id_support,
+)
+from app.services.crud.stars_order_support.queries import (
+    topup_to_order_dto as topup_to_order_dto_support,
+)
+from app.services.crud.stars_order_support.stats import AdminOrdersStats, UserProfileStats
+from app.services.crud.stars_order_support.stats import (
+    admin_stats as admin_stats_support,
+)
+from app.services.crud.stars_order_support.stats import (
+    profile_stats as profile_stats_support,
+)
 from app.services.crypto_pay import CryptoPayService
 from app.services.fragment_stars import FragmentStarsService
 from app.services.heleket_pay import HeleketPayService
@@ -223,75 +257,6 @@ class PaymentCheckResult:
     outcome: PaymentCheckOutcome
     order: Optional[StarsOrderDto] = None
     provider_status: Optional[str] = None
-
-
-@dataclass(frozen=True, slots=True)
-class UserProfileStats:
-    total_stars_purchased: int
-    total_premiums_purchased: int
-    total_stars_amount_cents: int
-    total_premiums_amount_cents: int
-
-
-@dataclass(frozen=True, slots=True)
-class AdminProductStats:
-    count: int = 0
-    amount_cents: int = 0
-    stars_count: int = 0
-
-
-@dataclass(frozen=True, slots=True)
-class AdminOrderActivityPoint:
-    date: date
-    created: int = 0
-    paid: int = 0
-    completed: int = 0
-    canceled: int = 0
-    failed: int = 0
-    revenue_cents: int = 0
-
-
-def _build_admin_activity_series(
-    *,
-    end_date: date,
-    days: int,
-    sources: tuple[dict[date, dict[str, int]], ...],
-) -> list[AdminOrderActivityPoint]:
-    safe_days = max(1, days)
-    start_date = end_date - timedelta(days=safe_days - 1)
-    result: list[AdminOrderActivityPoint] = []
-    for offset in range(safe_days):
-        current = start_date + timedelta(days=offset)
-        merged = {
-            "created": 0,
-            "paid": 0,
-            "completed": 0,
-            "canceled": 0,
-            "failed": 0,
-            "revenue_cents": 0,
-        }
-        for source in sources:
-            values = source.get(current, {})
-            for key in merged:
-                merged[key] += int(values.get(key, 0))
-        result.append(AdminOrderActivityPoint(date=current, **merged))
-    return result
-
-
-@dataclass(frozen=True, slots=True)
-class AdminOrdersStats:
-    total_orders: int
-    created_last_24h: int
-    created_last_7d: int
-    paid_last_24h: int
-    paid_last_7d: int
-    paid_amount_last_24h_cents: int
-    paid_amount_last_7d_cents: int
-    completed_amount_cents: int
-    completed_stars_count: int
-    status_counts: dict[StarsOrderStatus, int]
-    completed_products: dict[StarsOrderProductType, AdminProductStats]
-    activity_daily: list[AdminOrderActivityPoint]
 
 
 logger: logging.Logger = logging.getLogger(name=__name__)
@@ -363,66 +328,10 @@ class StarsOrderService(CrudService):
         return is_unpaid_terminal_provider_status_support(provider_status)
 
     def _topup_to_order_dto(self, *, topup: BalanceTopupDto) -> StarsOrderDto:
-        product_type = topup.auto_product_type or StarsOrderProductType.TOPUP
-        recipient_username = (
-            topup.auto_recipient_username
-            if isinstance(topup.auto_recipient_username, str) and topup.auto_recipient_username
-            else "balance"
-        )
-        fulfilled_at = topup.completed_at or topup.credited_at
-        return StarsOrderDto(
-            id=self._encode_topup_order_id(topup_id=topup.id),
-            user_id=topup.user_id,
-            recipient_username=recipient_username,
-            stars_count=int(topup.auto_stars_count or 0),
-            product_type=product_type,
-            premium_months=topup.auto_premium_months,
-            recipient_user_id=topup.auto_recipient_user_id,
-            gift_id=topup.auto_gift_id,
-            gift_message=topup.auto_gift_message,
-            gift_sender_private=topup.auto_gift_sender_private,
-            amount_cents=topup.amount_cents,
-            payment_provider=topup.payment_provider,
-            payment_currency=topup.payment_currency,
-            status=topup.status,
-            payment_payload=topup.payment_payload,
-            provider_invoice_id=topup.provider_invoice_id,
-            provider_reference=topup.provider_reference,
-            provider_amount_minor=topup.provider_amount_minor,
-            provider_status=topup.provider_status,
-            checkout_url=topup.checkout_url,
-            checkout_message_id=topup.checkout_message_id,
-            funding_topup_id=topup.id,
-            funding_provider=topup.payment_provider,
-            fragment_tx_hash=None,
-            fragment_error=topup.error_message,
-            referral_reward_total_cents=0,
-            referral_reward_level1_cents=0,
-            referral_reward_level2_cents=0,
-            referral_reward_level3_cents=0,
-            referral_processed_at=None,
-            paid_at=topup.paid_at,
-            fulfilled_at=fulfilled_at,
-            canceled_at=topup.canceled_at,
-            failed_at=topup.failed_at,
-            created_at=topup.created_at,
-            updated_at=topup.updated_at,
-        )
+        return topup_to_order_dto_support(service=self, topup=topup)
 
     async def get(self, order_id: int) -> Optional[StarsOrderDto]:
-        topup_id = self._decode_topup_order_id(order_id=order_id)
-        if topup_id is not None:
-            async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-                topup = await repository.balance_topups.get(topup_id=topup_id)
-                if topup is None:
-                    return None
-                return self._topup_to_order_dto(topup=topup.dto())
-
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            order = await repository.stars_orders.get(order_id=order_id)
-            if order is None:
-                return None
-            return order.dto()
+        return await get_order_support(service=self, order_id=order_id)
 
     async def get_by_provider_payload(
         self,
@@ -430,41 +339,14 @@ class StarsOrderService(CrudService):
         provider: StarsPaymentProvider,
         payment_payload: str,
     ) -> Optional[StarsOrderDto]:
-        normalized_payload = payment_payload.strip()
-        if not normalized_payload:
-            return None
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            order = await repository.stars_orders.get_by_provider_payload(
-                provider=provider,
-                payment_payload=normalized_payload,
-            )
-            if order is not None:
-                return order.dto()
-            topup = await repository.balance_topups.get_by_provider_payload(
-                provider=provider,
-                payment_payload=normalized_payload,
-            )
-            if topup is None:
-                return None
-            return self._topup_to_order_dto(topup=topup.dto())
+        return await get_order_by_provider_payload_support(
+            service=self,
+            provider=provider,
+            payment_payload=payment_payload,
+        )
 
     async def list_recent(self, *, user_id: int, limit: int = 5) -> list[StarsOrderDto]:
-        if limit <= 0:
-            return []
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            orders = await repository.stars_orders.list_recent_by_user(
-                user_id=user_id,
-                limit=limit,
-            )
-            topups = await repository.balance_topups.list_recent_by_user(
-                user_id=user_id,
-                limit=limit,
-                include_linked=False,
-            )
-        merged = [order.dto() for order in orders]
-        merged.extend(self._topup_to_order_dto(topup=item.dto()) for item in topups)
-        merged.sort(key=lambda item: (item.created_at, item.id), reverse=True)
-        return merged[:limit]
+        return await list_recent_orders_support(service=self, user_id=user_id, limit=limit)
 
     async def list_recent_page(
         self,
@@ -473,36 +355,12 @@ class StarsOrderService(CrudService):
         page: int,
         page_size: int,
     ) -> tuple[list[StarsOrderDto], bool, int]:
-        safe_page = max(0, page)
-        safe_page_size = max(1, page_size)
-        offset = safe_page * safe_page_size
-        fetch_limit = offset + safe_page_size + 1
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            orders_count = await repository.stars_orders.count_by_user(user_id=user_id)
-            topups_count = await repository.balance_topups.count_by_user(
-                user_id=user_id,
-                include_linked=False,
-            )
-            orders = await repository.stars_orders.list_recent_by_user_page(
-                user_id=user_id,
-                limit=fetch_limit,
-                offset=0,
-            )
-            topups = await repository.balance_topups.list_recent_by_user_page(
-                user_id=user_id,
-                limit=fetch_limit,
-                offset=0,
-                include_linked=False,
-            )
-        merged = [order.dto() for order in orders]
-        merged.extend(self._topup_to_order_dto(topup=item.dto()) for item in topups)
-        merged.sort(key=lambda item: (item.created_at, item.id), reverse=True)
-
-        total_count = orders_count + topups_count
-        total_pages = max(1, (total_count + safe_page_size - 1) // safe_page_size)
-        has_next = safe_page + 1 < total_pages
-        page_orders = merged[offset : offset + safe_page_size]
-        return page_orders, has_next, total_pages
+        return await list_recent_orders_page_support(
+            service=self,
+            user_id=user_id,
+            page=page,
+            page_size=page_size,
+        )
 
     async def list_admin_page(
         self,
@@ -516,247 +374,40 @@ class StarsOrderService(CrudService):
         product_type: StarsOrderProductType | None = None,
         search: str | None = None,
     ) -> tuple[list[StarsOrderDto], bool, int]:
-        safe_page = max(0, page)
-        safe_page_size = max(1, page_size)
-        safe_offset = safe_page * safe_page_size
-        fetch_limit = safe_offset + safe_page_size + 1
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            orders_count = await repository.stars_orders.count_for_admin(
-                user_id=user_id,
-                status=status,
-                provider=provider,
-                allowed_providers=allowed_providers,
-                product_type=product_type,
-                search=search,
-            )
-            topups_count = await repository.balance_topups.count_for_admin(
-                user_id=user_id,
-                status=status,
-                provider=provider,
-                allowed_providers=allowed_providers,
-                product_type=product_type,
-                search=search,
-                include_linked=False,
-            )
-            orders = await repository.stars_orders.list_for_admin(
-                limit=fetch_limit,
-                offset=0,
-                user_id=user_id,
-                status=status,
-                provider=provider,
-                allowed_providers=allowed_providers,
-                product_type=product_type,
-                search=search,
-            )
-            topups = await repository.balance_topups.list_for_admin(
-                limit=fetch_limit,
-                offset=0,
-                user_id=user_id,
-                status=status,
-                provider=provider,
-                allowed_providers=allowed_providers,
-                product_type=product_type,
-                search=search,
-                include_linked=False,
-            )
-        merged = [order.dto() for order in orders]
-        merged.extend(self._topup_to_order_dto(topup=item.dto()) for item in topups)
-        merged.sort(key=lambda item: (item.created_at, item.id), reverse=True)
-
-        total_count = orders_count + topups_count
-        total_pages = max(1, (total_count + safe_page_size - 1) // safe_page_size)
-        has_next = safe_page + 1 < total_pages
-        page_orders = merged[safe_offset : safe_offset + safe_page_size]
-        return page_orders, has_next, total_pages
+        return await list_admin_orders_page_support(
+            service=self,
+            page=page,
+            page_size=page_size,
+            user_id=user_id,
+            status=status,
+            provider=provider,
+            allowed_providers=allowed_providers,
+            product_type=product_type,
+            search=search,
+        )
 
     async def get_user_order(self, *, user_id: int, order_id: int) -> Optional[StarsOrderDto]:
-        topup_id = self._decode_topup_order_id(order_id=order_id)
-        if topup_id is not None:
-            async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-                topup = await repository.balance_topups.get_by_user(
-                    user_id=user_id,
-                    topup_id=topup_id,
-                )
-                if topup is None:
-                    return None
-                return self._topup_to_order_dto(topup=topup.dto())
-
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            order = await repository.stars_orders.get_by_user(
-                user_id=user_id,
-                order_id=order_id,
-            )
-            if order is None:
-                return None
-            return order.dto()
+        return await get_user_order_support(
+            service=self,
+            user_id=user_id,
+            order_id=order_id,
+        )
 
     async def profile_stats(self, *, user_id: int) -> UserProfileStats:
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            total_stars = await repository.stars_orders.sum_completed_stars_by_user(
-                user_id=user_id
-            )
-            total_premiums = await repository.stars_orders.count_completed_premiums_by_user(
-                user_id=user_id
-            )
-            total_stars_amount = await repository.stars_orders.sum_completed_stars_amount_by_user(
-                user_id=user_id
-            )
-            total_premiums_amount = (
-                await repository.stars_orders.sum_completed_premiums_amount_by_user(
-                    user_id=user_id
-                )
-            )
-        return UserProfileStats(
-            total_stars_purchased=total_stars,
-            total_premiums_purchased=total_premiums,
-            total_stars_amount_cents=total_stars_amount,
-            total_premiums_amount_cents=total_premiums_amount,
-        )
+        return await profile_stats_support(service=self, user_id=user_id)
 
     async def admin_stats(self) -> AdminOrdersStats:
-        now = datetime_now()
-        since_24h = now - timedelta(hours=24)
-        since_7d = now - timedelta(days=7)
-        activity_days = 30
-        activity_start = datetime.combine(
-            now.date() - timedelta(days=activity_days - 1),
-            time.min,
-            tzinfo=now.tzinfo,
-        )
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            orders_total = await repository.stars_orders.count()
-            topups_total = await repository.balance_topups.count_for_admin(include_linked=False)
-            created_last_24h = await repository.stars_orders.count_created_since(
-                since=since_24h
-            ) + await repository.balance_topups.count_created_since(
-                since=since_24h,
-                include_linked=False,
-            )
-            created_last_7d = await repository.stars_orders.count_created_since(
-                since=since_7d
-            ) + await repository.balance_topups.count_created_since(
-                since=since_7d,
-                include_linked=False,
-            )
-            paid_last_24h = await repository.stars_orders.count_completed_since(
-                since=since_24h
-            ) + await repository.balance_topups.count_completed_since(
-                since=since_24h,
-                include_linked=False,
-            )
-            paid_last_7d = await repository.stars_orders.count_completed_since(
-                since=since_7d
-            ) + await repository.balance_topups.count_completed_since(
-                since=since_7d,
-                include_linked=False,
-            )
-            paid_amount_last_24h_cents = await repository.stars_orders.sum_completed_amount_since(
-                since=since_24h
-            ) + await repository.balance_topups.sum_completed_amount_since(
-                since=since_24h,
-                include_linked=False,
-            )
-            paid_amount_last_7d_cents = await repository.stars_orders.sum_completed_amount_since(
-                since=since_7d
-            ) + await repository.balance_topups.sum_completed_amount_since(
-                since=since_7d,
-                include_linked=False,
-            )
-            completed_amount_cents = await repository.stars_orders.sum_completed_amount()
-            completed_stars_count = await repository.stars_orders.sum_completed_stars()
-            status_counts_raw = await repository.stars_orders.count_by_status()
-            topup_status_counts_raw = await repository.balance_topups.count_by_status(
-                include_linked=False
-            )
-            completed_products_raw = await repository.stars_orders.completed_breakdown_by_product()
-            topups_completed_count = await repository.balance_topups.count_completed(
-                include_linked=False
-            )
-            topups_completed_amount = await repository.balance_topups.sum_completed_amount(
-                include_linked=False
-            )
-            order_activity = await repository.stars_orders.activity_by_day_since(
-                since=activity_start
-            )
-            topup_activity = await repository.balance_topups.activity_by_day_since(
-                since=activity_start,
-                include_linked=False,
-            )
-
-        legacy_topup = completed_products_raw.get(StarsOrderProductType.TOPUP.value, {})
-        merged_topup_count = int(legacy_topup.get("count", 0)) + int(topups_completed_count)
-        merged_topup_amount = int(legacy_topup.get("amount_cents", 0)) + int(
-            topups_completed_amount
-        )
-        completed_products_raw[StarsOrderProductType.TOPUP.value] = {
-            "count": merged_topup_count,
-            "amount_cents": merged_topup_amount,
-            "stars_count": int(legacy_topup.get("stars_count", 0)),
-        }
-
-        status_counts = {
-            status: (
-                int(status_counts_raw.get(status.value, 0))
-                + int(topup_status_counts_raw.get(status.value, 0))
-            )
-            for status in StarsOrderStatus
-        }
-        completed_products = {
-            product: AdminProductStats(
-                count=int(completed_products_raw.get(product.value, {}).get("count", 0)),
-                amount_cents=int(
-                    completed_products_raw.get(product.value, {}).get("amount_cents", 0)
-                ),
-                stars_count=int(
-                    completed_products_raw.get(product.value, {}).get("stars_count", 0)
-                ),
-            )
-            for product in StarsOrderProductType
-        }
-        return AdminOrdersStats(
-            total_orders=orders_total + topups_total,
-            created_last_24h=created_last_24h,
-            created_last_7d=created_last_7d,
-            paid_last_24h=paid_last_24h,
-            paid_last_7d=paid_last_7d,
-            paid_amount_last_24h_cents=paid_amount_last_24h_cents,
-            paid_amount_last_7d_cents=paid_amount_last_7d_cents,
-            completed_amount_cents=completed_amount_cents,
-            completed_stars_count=completed_stars_count,
-            status_counts=status_counts,
-            completed_products=completed_products,
-            activity_daily=_build_admin_activity_series(
-                end_date=now.date(),
-                days=activity_days,
-                sources=(order_activity, topup_activity),
-            ),
-        )
+        return await admin_stats_support(service=self)
 
     async def get_open_order(self, *, user_id: int) -> Optional[StarsOrderDto]:
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            order = await repository.stars_orders.get_open_for_user(user_id=user_id)
-            topup = await repository.balance_topups.get_open_for_user(user_id=user_id)
-            order_dto = order.dto() if order is not None else None
-            topup_dto = self._topup_to_order_dto(topup=topup.dto()) if topup is not None else None
-            if order_dto is None:
-                return topup_dto
-            if topup_dto is None:
-                return order_dto
-            if topup_dto.created_at >= order_dto.created_at:
-                return topup_dto
-            return order_dto
+        return await get_open_order_support(service=self, user_id=user_id)
 
     async def set_checkout_message_id(self, *, order_id: int, message_id: int) -> None:
-        topup_id = self._decode_topup_order_id(order_id=order_id)
-        if topup_id is not None:
-            async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-                await repository.balance_topups.update(
-                    topup_id=topup_id,
-                    checkout_message_id=message_id,
-                )
-            return
-        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
-            await repository.stars_orders.update(order_id=order_id, checkout_message_id=message_id)
+        await set_checkout_message_id_support(
+            service=self,
+            order_id=order_id,
+            message_id=message_id,
+        )
 
     def _is_provider_configured(self, *, provider: StarsPaymentProvider) -> bool:
         return is_provider_configured_support(service=self, provider=provider)
