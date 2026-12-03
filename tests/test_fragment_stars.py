@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, patch
 
 import aiohttp
 from nacl.signing import SigningKey
+from pytoniq_core.boc import begin_cell
 
 from app.services.fragment_stars import FragmentStarsService, FragmentWalletCredentials
 
@@ -26,7 +27,7 @@ class FragmentTonConnectProofTests(unittest.TestCase):
             "walletStateInit": "state-init",
         }
 
-        with patch("app.services.fragment_stars.time.time", return_value=1_700_000_000):
+        with patch("app.services.fragment_support.wallet.time.time", return_value=1_700_000_000):
             proof = FragmentStarsService._build_tonconnect_proof(
                 account=account,
                 private_key_seed=seed,
@@ -102,7 +103,7 @@ class FragmentTonConnectAuthTests(unittest.IsolatedAsyncioTestCase):
             patch.object(service, "_get_wallet_credentials", get_credentials),
             patch.object(service, "_resolve_fragment_hash", resolve_hash),
             patch.object(service, "_fragment_request", fragment_request),
-            patch("app.services.fragment_stars.time.time", return_value=1_700_000_000),
+            patch("app.services.fragment_support.wallet.time.time", return_value=1_700_000_000),
         ):
             await service._ensure_tonconnect_auth(
                 session=session,
@@ -126,6 +127,75 @@ class FragmentTonConnectAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(request["data"]["account"], json.dumps(account))
         proof = json.loads(request["data"]["proof"])
         self.assertEqual(proof["payload"], "fragment-challenge")
+
+
+class FragmentHelperTests(unittest.TestCase):
+    def _service(
+        self, *, cookies: str = "stel_ssid=a; stel_dt=b; stel_token=c; stel_ton_token=d"
+    ) -> FragmentStarsService:
+        return FragmentStarsService(
+            cookies=cookies,
+            fragment_hash=None,
+            wallet_api_key="api-key",
+            wallet_mnemonic=" ".join(["word"] * 24),
+        )
+
+    def test_to_form_value_serializes_tonconnect_fields(self) -> None:
+        service = self._service()
+
+        self.assertEqual(service._to_form_value(True), "1")
+        self.assertEqual(service._to_form_value(False), "0")
+        self.assertEqual(service._to_form_value(None), "")
+        self.assertEqual(service._to_form_value(42), "42")
+        self.assertEqual(service._to_form_value({"a": 1}), '{"a":1}')
+
+    def test_requires_wallet_verification_variants(self) -> None:
+        service = self._service()
+
+        payloads: tuple[dict[str, object], ...] = (
+            {"need_verify": True},
+            {"need_verify": 1},
+            {"need_verify": " YES "},
+        )
+        for payload in payloads:
+            self.assertTrue(service._requires_wallet_verification(payload))
+        rejected: tuple[dict[str, object], ...] = (
+            {},
+            {"need_verify": 0},
+            {"need_verify": "no"},
+            {"need_verify": None},
+        )
+        for payload in rejected:
+            self.assertFalse(service._requires_wallet_verification(payload))
+
+    def test_decode_payload_round_trips_fragment_comment(self) -> None:
+        cell = begin_cell().store_uint(0, 32).store_snake_string("hello stars").end_cell()  # type: ignore[no-untyped-call]
+        payload = base64.b64encode(cell.to_boc()).decode()
+
+        self.assertEqual(self._service()._decode_payload(payload), "hello stars")
+
+    def test_decode_payload_rejects_non_cell_payload(self) -> None:
+        payload = base64.b64encode(b"garbage").decode()
+
+        with self.assertRaises(RuntimeError):
+            self._service()._decode_payload(payload)
+
+    def test_parse_cookies_accepts_header_and_json(self) -> None:
+        expected = {
+            "stel_ssid": "a",
+            "stel_dt": "b",
+            "stel_token": "c",
+            "stel_ton_token": "d",
+        }
+        header = "stel_ssid=a; stel_dt=b; stel_token=c; stel_ton_token=d"
+        json_form = json.dumps(expected)
+
+        self.assertEqual(self._service(cookies=header)._parse_cookies(), expected)
+        self.assertEqual(self._service(cookies=json_form)._parse_cookies(), expected)
+
+    def test_parse_cookies_rejects_missing_keys(self) -> None:
+        with self.assertRaises(RuntimeError):
+            self._service(cookies="stel_ssid=a")._parse_cookies()
 
 
 if __name__ == "__main__":
