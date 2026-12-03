@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import Any, cast
 
 from aiogram_dialog.widgets.kbd import Button
 
@@ -49,11 +50,12 @@ class DisabledNicePayTests(unittest.TestCase):
             premium_payment_window,
             topup_payment_window,
         ):
-            buttons = window.keyboard.buttons
+            buttons = cast(Any, window.keyboard).buttons
             with self.subTest(window=window.state):
                 self.assertFalse(
                     any(
-                        isinstance(button, Button) and "nicepay" in button.widget_id.lower()
+                        isinstance(button, Button)
+                        and "nicepay" in (button.widget_id or "").lower()
                         for button in buttons
                     )
                 )

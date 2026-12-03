@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import unittest
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from aiogram import Bot
 from aiogram.exceptions import TelegramRetryAfter
 from aiogram.methods import SendMessage
+from aiogram.types import CallbackQuery
 
+from app.services.crud.user import UserService
 from app.telegram.dialogs.flows.admin.handlers import actions
 from app.telegram.dialogs.flows.admin.handlers.shared import (
     load_broadcast_payload,
@@ -68,7 +72,7 @@ class AdminBroadcastDeliveryTests(unittest.IsolatedAsyncioTestCase):
         )
 
         await send_broadcast_preview(
-            bot=bot,
+            bot=cast(Bot, bot),
             i18n=MagicMock(),
             chat_id=777,
             payload=payload,
@@ -129,7 +133,7 @@ class AdminBroadcastDeliveryTests(unittest.IsolatedAsyncioTestCase):
             result = await deliver_broadcast(
                 bot=MagicMock(),
                 i18n=MagicMock(),
-                user_service=user_service,
+                user_service=cast(UserService, user_service),
                 payload=payload,
                 batch_size=4,
                 concurrency=2,
@@ -149,9 +153,9 @@ class AdminBroadcastDeliveryTests(unittest.IsolatedAsyncioTestCase):
             new=AsyncMock(),
         ):
             result = await _deliver_to_user(
-                bot=bot,
+                bot=cast(Bot, bot),
                 i18n=MagicMock(),
-                user_service=user_service,
+                user_service=cast(UserService, user_service),
                 user_id=42,
                 language="ru",
                 payload=BroadcastPayload(
@@ -200,7 +204,9 @@ class AdminBroadcastDeliveryTests(unittest.IsolatedAsyncioTestCase):
                 return_value=BroadcastDeliveryResult(total=1, sent=1, failed=0, blocked=0)
             ),
         ):
-            await actions.broadcast_send(callback, MagicMock(), dialog_manager)
+            await actions.broadcast_send(
+                cast(CallbackQuery, callback), MagicMock(), dialog_manager
+            )
 
         bot.send_message.assert_awaited_once()
         self.assertEqual(bot.send_message.await_args.kwargs["chat_id"], 777)

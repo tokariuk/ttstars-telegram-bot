@@ -2,10 +2,15 @@ from __future__ import annotations
 
 import unittest
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock
+
+from aiogram import Bot
 
 from app.endpoints.miniapp.routes.admin import execute_sell_stars_refund
 from app.enums.stars_sell_order import StarsSellOrderStatus
+from app.models.dto.stars_sell_order import StarsSellOrderDto
+from app.services.crud.stars_sell_order import StarsSellOrderService
 
 
 class AdminSellRefundTests(unittest.IsolatedAsyncioTestCase):
@@ -20,9 +25,9 @@ class AdminSellRefundTests(unittest.IsolatedAsyncioTestCase):
         service = SimpleNamespace(mark_refunded=AsyncMock(return_value=order))
 
         result = await execute_sell_stars_refund(
-            order=order,
-            bot=bot,
-            service=service,
+            order=cast(StarsSellOrderDto, order),
+            bot=cast(Bot, bot),
+            service=cast(StarsSellOrderService, service),
             note="user request",
         )
 

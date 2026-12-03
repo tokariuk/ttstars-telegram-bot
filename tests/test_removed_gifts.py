@@ -17,7 +17,7 @@ class RemovedGiftsTests(unittest.IsolatedAsyncioTestCase):
     def test_storefront_has_no_gift_purchase_states(self) -> None:
         self.assertFalse(
             any(
-                state.state.split(":")[-1].startswith("gifts_")
+                (state.state or "").split(":")[-1].startswith("gifts_")
                 for state in StorefrontSG.__states__
             )
         )
