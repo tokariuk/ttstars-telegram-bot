@@ -490,6 +490,56 @@ class StarsOrdersRepository(BaseRepository):
             **data,
         )
 
+    async def reopen_failed_and_debit(
+        self,
+        *,
+        order_id: int,
+        user_id: int,
+        amount_cents: int,
+        paid_at: datetime,
+    ) -> tuple[Optional[StarsOrder], bool]:
+        """Reopen a failed order and debit the refunded amount atomically.
+
+        Returns ``(order, debit_failed)``. ``order`` is ``None`` when the status
+        compare-and-swap failed; ``debit_failed`` is ``True`` when the user could
+        not cover the amount, in which case everything is rolled back.
+        """
+
+        reopened = await self.session.execute(
+            update(StarsOrder)
+            .where(
+                StarsOrder.id == order_id,
+                StarsOrder.status == StarsOrderStatus.FAILED.value,
+            )
+            .values(
+                status=StarsOrderStatus.PAYMENT_CONFIRMED.value,
+                paid_at=paid_at,
+                failed_at=None,
+                fragment_error=None,
+                provider_status="force_retry_after_failed",
+            )
+            .returning(StarsOrder.id)
+        )
+        if reopened.one_or_none() is None:
+            return None, False
+
+        if amount_cents > 0:
+            debited = await self.session.execute(
+                update(User)
+                .where(
+                    User.id == user_id,
+                    User.balance_cents >= amount_cents,
+                )
+                .values(balance_cents=User.balance_cents - amount_cents)
+                .returning(User.id)
+            )
+            if debited.one_or_none() is None:
+                await self.session.rollback()
+                return None, True
+
+        await self.session.commit()
+        return await self._get(StarsOrder, StarsOrder.id == order_id), False
+
     async def fail_and_refund(
         self,
         *,

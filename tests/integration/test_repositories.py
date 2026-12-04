@@ -125,6 +125,111 @@ class RepositoryIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(transitioned.status, StarsOrderStatus.PAYMENT_CONFIRMED)
         self.assertIsNone(rejected)
 
+    async def test_force_reopen_debits_once_and_is_atomic(self) -> None:
+        async with self.session_pool() as session:
+            repository = Repository(session=session)
+            user = User(
+                id=self.user_id,
+                name="Force Reopen User",
+                language="en",
+                language_code="en",
+                balance_cents=500,
+            )
+            await repository.uow.commit(user)
+            order = StarsOrder(
+                user_id=self.user_id,
+                recipient_username="integration_user",
+                stars_count=50,
+                product_type=StarsOrderProductType.STARS,
+                premium_months=None,
+                recipient_user_id=None,
+                gift_id=None,
+                gift_message=None,
+                gift_sender_private=None,
+                amount_cents=125,
+                payment_provider=StarsPaymentProvider.CRYPTO_BOT,
+                payment_currency="USDT",
+                status=StarsOrderStatus.FAILED,
+                provider_status="delivery_failed_refunded_to_balance",
+            )
+            await repository.uow.commit(order)
+
+            reopened, debit_failed = await repository.stars_orders.reopen_failed_and_debit(
+                order_id=order.id,
+                user_id=self.user_id,
+                amount_cents=125,
+                paid_at=datetime.now(UTC),
+            )
+            (
+                repeated,
+                repeated_debit_failed,
+            ) = await repository.stars_orders.reopen_failed_and_debit(
+                order_id=order.id,
+                user_id=self.user_id,
+                amount_cents=125,
+                paid_at=datetime.now(UTC),
+            )
+            updated_user = await repository.users.get(user_id=self.user_id)
+            updated_order = await repository.stars_orders.get(order.id)
+
+        self.assertFalse(debit_failed)
+        self.assertIsNotNone(reopened)
+        self.assertIsNone(repeated)
+        self.assertFalse(repeated_debit_failed)
+        self.assertIsNotNone(updated_user)
+        assert updated_user is not None
+        self.assertEqual(updated_user.balance_cents, 375)
+        self.assertIsNotNone(updated_order)
+        assert updated_order is not None
+        self.assertEqual(updated_order.status, StarsOrderStatus.PAYMENT_CONFIRMED)
+
+    async def test_force_reopen_rolls_back_when_balance_is_insufficient(self) -> None:
+        async with self.session_pool() as session:
+            repository = Repository(session=session)
+            user = User(
+                id=self.user_id,
+                name="Poor Force Reopen User",
+                language="en",
+                language_code="en",
+                balance_cents=100,
+            )
+            await repository.uow.commit(user)
+            order = StarsOrder(
+                user_id=self.user_id,
+                recipient_username="integration_user",
+                stars_count=50,
+                product_type=StarsOrderProductType.STARS,
+                premium_months=None,
+                recipient_user_id=None,
+                gift_id=None,
+                gift_message=None,
+                gift_sender_private=None,
+                amount_cents=125,
+                payment_provider=StarsPaymentProvider.CRYPTO_BOT,
+                payment_currency="USDT",
+                status=StarsOrderStatus.FAILED,
+                provider_status="delivery_failed_refunded_to_balance",
+            )
+            await repository.uow.commit(order)
+
+            reopened, debit_failed = await repository.stars_orders.reopen_failed_and_debit(
+                order_id=order.id,
+                user_id=self.user_id,
+                amount_cents=125,
+                paid_at=datetime.now(UTC),
+            )
+            updated_user = await repository.users.get(user_id=self.user_id)
+            updated_order = await repository.stars_orders.get(order.id)
+
+        self.assertIsNone(reopened)
+        self.assertTrue(debit_failed)
+        self.assertIsNotNone(updated_user)
+        assert updated_user is not None
+        self.assertEqual(updated_user.balance_cents, 100)
+        self.assertIsNotNone(updated_order)
+        assert updated_order is not None
+        self.assertEqual(updated_order.status, StarsOrderStatus.FAILED)
+
     async def test_fail_and_refund_is_atomic_and_idempotent(self) -> None:
         async with self.session_pool() as session:
             repository = Repository(session=session)

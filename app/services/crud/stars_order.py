@@ -905,6 +905,29 @@ class StarsOrderService(CrudService):
         await self._clear_user_cache(user_id=user_id)
         return credited is not None
 
+    async def _reopen_failed_and_debit(
+        self,
+        *,
+        order: StarsOrderDto,
+    ) -> tuple[Optional[StarsOrderDto], bool]:
+        amount_cents = 0
+        if order.provider_status == "delivery_failed_refunded_to_balance":
+            amount_cents = max(0, int(order.amount_cents))
+        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
+            reopened, debit_failed = await repository.stars_orders.reopen_failed_and_debit(
+                order_id=order.id,
+                user_id=order.user_id,
+                amount_cents=amount_cents,
+                paid_at=order.paid_at or datetime_now(),
+            )
+        if debit_failed:
+            return None, True
+        if reopened is None:
+            return None, False
+        if amount_cents > 0:
+            await self._clear_user_cache(user_id=order.user_id)
+        return reopened.dto(), False
+
     async def _fail_and_refund_order(
         self,
         *,

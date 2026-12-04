@@ -155,6 +155,13 @@
 
 - `app/telegram/dialogs/registry.py`: `ADMIN_FILTER` повешен на `admin_dialog.message` и `admin_dialog.callback_query`. Даже при появлении нефильтрованного перехода в `AdminSG` окна не выполнятся для не-админа.
 
+## SA-110 (второй проход) — non-atomic force-reopen — исправлено
+
+- `app/services/postgres/repositories/stars_orders.py`: новый `reopen_failed_and_debit()` — CAS `FAILED → PAYMENT_CONFIRMED` и условное списание баланса (`balance_cents >= amount`) в одной транзакции. При нехватке средств транзакция откатывается целиком.
+- `app/services/crud/stars_order.py`: `_reopen_failed_and_debit()` с проверкой маркера `delivery_failed_refunded_to_balance` и сбросом кэша.
+- `order_verification.py`: `_force_reopen_failed()` больше не делает два независимых коммита.
+- Тесты: `tests/test_force_reopen_atomicity.py` (unit) и два сценария в `tests/integration/test_repositories.py` (идемпотентность и недостаток средств).
+
 ## Второй проход (post-remediation)
 
 Повторный аудит изменённого кода: `REPORT-PASS2.md`, `findings-pass2.json` (16 находок).

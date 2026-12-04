@@ -265,29 +265,13 @@ async def _force_reopen_failed(
     outcome_enum: Any,
     result_cls: Callable[..., ResultT],
 ) -> tuple[StarsOrderDto] | ResultT:
-    if (
-        current.provider_status == "delivery_failed_refunded_to_balance"
-        and current.amount_cents > 0
-    ):
-        debited = await service._debit_user_balance_if_enough(
-            user_id=current.user_id,
-            amount_cents=current.amount_cents,
+    reopened, debit_failed = await service._reopen_failed_and_debit(order=current)
+    if debit_failed:
+        return result_cls(
+            outcome=outcome_enum.FAILED,
+            order=current,
+            provider_status="force_debit_failed",
         )
-        if not debited:
-            return result_cls(
-                outcome=outcome_enum.FAILED,
-                order=current,
-                provider_status="force_debit_failed",
-            )
-
-    reopened = await service._update_order(
-        order_id=current.id,
-        status=StarsOrderStatus.PAYMENT_CONFIRMED,
-        paid_at=current.paid_at or datetime_now(),
-        failed_at=None,
-        fragment_error=None,
-        provider_status="force_retry_after_failed",
-    )
     if reopened is None:
         latest = await service.get(order_id=current.id)
         return result_cls(
