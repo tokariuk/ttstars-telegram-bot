@@ -295,7 +295,7 @@ class TopupFulfillmentTests(unittest.IsolatedAsyncioTestCase):
 
 
 class TopupWebhookTests(unittest.IsolatedAsyncioTestCase):
-    async def test_terminal_topup_normalizes_metadata_without_verification(self) -> None:
+    async def test_terminal_topup_updates_status_without_rewriting_identifiers(self) -> None:
         service = TopupWebhookServiceFake()
 
         result = await process_topup_webhook(
@@ -312,15 +312,7 @@ class TopupWebhookTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             service.calls,
             [
-                (
-                    "update",
-                    {
-                        "topup_id": 42,
-                        "provider_status": "paid",
-                        "payment_payload": "payload-42",
-                        "provider_reference": "reference-42",
-                    },
-                ),
+                ("update", {"topup_id": 42, "provider_status": "paid"}),
                 ("to_order", {"topup_id": 42}),
             ],
         )

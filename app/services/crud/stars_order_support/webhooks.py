@@ -163,28 +163,14 @@ async def process_platega_webhook_payment(
     }:
         return dto
 
-    provider_status = (
-        webhook_status.strip().lower()
-        if isinstance(webhook_status, str) and webhook_status.strip()
-        else dto.provider_status
-    )
-    dto = (
-        await service._update_order(
-            order_id=dto.id,
-            provider_status=provider_status,
-            payment_payload=normalized_payment_payload or dto.payment_payload,
-            provider_reference=normalized_transaction_id or dto.provider_reference,
-        )
-        or dto
-    )
-
+    # Callback values only locate the order. Verification uses the invoice data
+    # stored at creation time, so a forged callback cannot repoint the order at
+    # someone else's transaction.
     is_paid, verified_status = await service._is_order_paid(order=dto)
     dto = (
         await service._update_order(
             order_id=dto.id,
             provider_status=verified_status,
-            payment_payload=normalized_payment_payload or dto.payment_payload,
-            provider_reference=normalized_transaction_id or dto.provider_reference,
         )
         or dto
     )
@@ -200,8 +186,6 @@ async def process_platega_webhook_payment(
         to_status=StarsOrderStatus.PAYMENT_CONFIRMED,
         provider_status=verified_status,
         paid_at=datetime_now(),
-        payment_payload=normalized_payment_payload or dto.payment_payload,
-        provider_reference=normalized_transaction_id or dto.provider_reference,
     )
     return await _try_fulfill_after_paid(service=service, order=transitioned or dto)
 
@@ -240,28 +224,11 @@ async def process_heleket_webhook_invoice(
     }:
         return dto
 
-    provider_status = (
-        webhook_status.strip().lower()
-        if isinstance(webhook_status, str) and webhook_status.strip()
-        else dto.provider_status
-    )
-    dto = (
-        await service._update_order(
-            order_id=dto.id,
-            provider_status=provider_status,
-            payment_payload=normalized_invoice_uuid or dto.payment_payload,
-            provider_reference=normalized_order_id or dto.provider_reference,
-        )
-        or dto
-    )
-
     is_paid, verified_status = await service._is_order_paid(order=dto)
     dto = (
         await service._update_order(
             order_id=dto.id,
             provider_status=verified_status,
-            payment_payload=normalized_invoice_uuid or dto.payment_payload,
-            provider_reference=normalized_order_id or dto.provider_reference,
         )
         or dto
     )
@@ -277,8 +244,6 @@ async def process_heleket_webhook_invoice(
         to_status=StarsOrderStatus.PAYMENT_CONFIRMED,
         provider_status=verified_status,
         paid_at=datetime_now(),
-        payment_payload=normalized_invoice_uuid or dto.payment_payload,
-        provider_reference=normalized_order_id or dto.provider_reference,
     )
     return await _try_fulfill_after_paid(service=service, order=transitioned or dto)
 
@@ -319,26 +284,11 @@ async def process_xrocket_webhook_invoice(
     }:
         return dto
 
-    provider_status = (
-        webhook_status.strip().lower()
-        if isinstance(webhook_status, str) and webhook_status.strip()
-        else dto.provider_status
-    )
-    dto = (
-        await service._update_order(
-            order_id=dto.id,
-            provider_status=provider_status,
-            provider_reference=normalized_invoice_id or dto.provider_reference,
-        )
-        or dto
-    )
-
     is_paid, verified_status = await service._is_order_paid(order=dto)
     dto = (
         await service._update_order(
             order_id=dto.id,
             provider_status=verified_status,
-            provider_reference=normalized_invoice_id or dto.provider_reference,
         )
         or dto
     )
@@ -354,6 +304,5 @@ async def process_xrocket_webhook_invoice(
         to_status=StarsOrderStatus.PAYMENT_CONFIRMED,
         provider_status=verified_status,
         paid_at=datetime_now(),
-        provider_reference=normalized_invoice_id or dto.provider_reference,
     )
     return await _try_fulfill_after_paid(service=service, order=transitioned or dto)

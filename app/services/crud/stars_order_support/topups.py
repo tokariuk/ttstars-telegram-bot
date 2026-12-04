@@ -404,26 +404,14 @@ async def process_topup_webhook(
     error_cls: type[Exception],
 ) -> StarsOrderDto:
     normalized_status = (provider_status or "").strip().lower() or None
-    normalized_payload = (payment_payload or "").strip() or None
-    normalized_reference = (provider_reference or "").strip() or None
-    normalized_invoice = (
-        int(provider_invoice_id)
-        if provider_invoice_id is not None and provider_invoice_id > 0
-        else None
-    )
 
-    update_data: dict[str, Any] = {}
-    if normalized_status is not None:
-        update_data["provider_status"] = normalized_status
-    if normalized_invoice is not None:
-        update_data["provider_invoice_id"] = normalized_invoice
-    if normalized_payload is not None:
-        update_data["payment_payload"] = normalized_payload
-    if normalized_reference is not None:
-        update_data["provider_reference"] = normalized_reference
-
+    # Callback identifiers only located the row. Verification must use the
+    # invoice data stored at creation, so a callback cannot repoint a top-up at
+    # a different payment.
     updated_topup = (
-        await service._update_topup(topup_id=topup.id, **update_data) if update_data else topup
+        await service._update_topup(topup_id=topup.id, provider_status=normalized_status)
+        if normalized_status is not None
+        else topup
     )
     if updated_topup is None:
         refreshed = await service._get_topup(topup_id=topup.id)

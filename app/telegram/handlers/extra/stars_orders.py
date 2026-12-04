@@ -27,6 +27,7 @@ from app.enums.stars_order import (
 )
 from app.enums.stars_sell_order import StarsSellOrderStatus
 from app.models.config import AppConfig
+from app.models.dto.stars_sell_order import StarsSellOrderDto
 from app.models.dto.user import UserDto
 from app.services.crud import StarsOrderService, StarsSellOrderService, UserService
 from app.services.crud.stars_order import PaymentCheckOutcome, PaymentCheckResult
@@ -420,6 +421,84 @@ async def handle_stars_sell_pre_checkout(
     )
 
 
+def _is_duplicate_sell_payment(
+    *,
+    order: StarsSellOrderDto,
+    telegram_payment_charge_id: str | None,
+) -> bool:
+    expected = (order.telegram_payment_charge_id or "").strip()
+    received = (telegram_payment_charge_id or "").strip()
+    return bool(expected) and bool(received) and expected != received
+
+
+async def refund_duplicate_sell_payment(
+    *,
+    bot: Bot,
+    order: StarsSellOrderDto,
+    telegram_payment_charge_id: str,
+) -> bool:
+    charge_id = telegram_payment_charge_id.strip()
+    if not charge_id:
+        return False
+    try:
+        await bot.refund_star_payment(
+            user_id=order.user_id,
+            telegram_payment_charge_id=charge_id,
+        )
+    except Exception:
+        logger.exception(
+            "Failed to refund duplicate Stars sell payment order_id=%s charge_id=%s.",
+            order.id,
+            charge_id,
+        )
+        return False
+    return True
+
+
+async def _notify_duplicate_sell_payment_refunded(
+    *,
+    bot: Bot,
+    order: StarsSellOrderDto,
+    i18n_middleware: I18nMiddleware,
+    user_service: UserService,
+) -> None:
+    user = await user_service.get(user_id=order.user_id)
+    language = user.language if user is not None else "en"
+    i18n = _i18n_context_for_language(i18n_middleware=i18n_middleware, language=language)
+    with contextlib.suppress(Exception):
+        await bot.send_rich_message(
+            chat_id=order.user_id,
+            rich_message=InputRichMessage(
+                html=str(i18n.messages.stars_sell_payment_duplicate_refunded(order_id=order.id))
+            ),
+        )
+
+
+async def _refund_unexpected_sell_payment(
+    *,
+    bot: Bot,
+    order: StarsSellOrderDto,
+    telegram_payment_charge_id: str,
+    i18n_middleware: I18nMiddleware,
+    user_service: UserService,
+) -> None:
+    if not telegram_payment_charge_id:
+        return
+    refunded = await refund_duplicate_sell_payment(
+        bot=bot,
+        order=order,
+        telegram_payment_charge_id=telegram_payment_charge_id,
+    )
+    if not refunded:
+        return
+    await _notify_duplicate_sell_payment_refunded(
+        bot=bot,
+        order=order,
+        i18n_middleware=i18n_middleware,
+        user_service=user_service,
+    )
+
+
 @router.message(F.successful_payment)
 async def handle_stars_sell_successful_payment(
     message: Message,
@@ -444,6 +523,25 @@ async def handle_stars_sell_successful_payment(
         provider_payment_charge_id=payment.provider_payment_charge_id,
     )
     if order is None:
+        return
+
+    incoming_charge_id = (payment.telegram_payment_charge_id or "").strip()
+    if order.status in {
+        StarsSellOrderStatus.CANCELED,
+        StarsSellOrderStatus.REJECTED,
+        StarsSellOrderStatus.REFUNDED,
+    } or _is_duplicate_sell_payment(
+        order=order,
+        telegram_payment_charge_id=incoming_charge_id,
+    ):
+        # Payment arrived for an order that is no longer payable, or paid twice.
+        await _refund_unexpected_sell_payment(
+            bot=bot,
+            order=order,
+            telegram_payment_charge_id=incoming_charge_id,
+            i18n_middleware=i18n_middleware,
+            user_service=user_service,
+        )
         return
 
     # Keep chat clean: remove invoice/receipt/service messages when possible.

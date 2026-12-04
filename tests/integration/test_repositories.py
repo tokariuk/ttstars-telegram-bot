@@ -125,6 +125,150 @@ class RepositoryIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(transitioned.status, StarsOrderStatus.PAYMENT_CONFIRMED)
         self.assertIsNone(rejected)
 
+    async def test_fail_and_refund_is_atomic_and_idempotent(self) -> None:
+        async with self.session_pool() as session:
+            repository = Repository(session=session)
+            user = User(
+                id=self.user_id,
+                name="Refund Integration User",
+                language="en",
+                language_code="en",
+            )
+            await repository.uow.commit(user)
+            order = StarsOrder(
+                user_id=self.user_id,
+                recipient_username="integration_user",
+                stars_count=50,
+                product_type=StarsOrderProductType.STARS,
+                premium_months=None,
+                recipient_user_id=None,
+                gift_id=None,
+                gift_message=None,
+                gift_sender_private=None,
+                amount_cents=125,
+                payment_provider=StarsPaymentProvider.CRYPTO_BOT,
+                payment_currency="USDT",
+                status=StarsOrderStatus.FULFILLING,
+            )
+            await repository.uow.commit(order)
+
+            failed = await repository.stars_orders.fail_and_refund(
+                order_id=order.id,
+                current_statuses=[StarsOrderStatus.FULFILLING],
+                error_text="boom",
+                failed_at=datetime.now(UTC),
+            )
+            repeated = await repository.stars_orders.fail_and_refund(
+                order_id=order.id,
+                current_statuses=[StarsOrderStatus.FULFILLING],
+                error_text="boom",
+                failed_at=datetime.now(UTC),
+            )
+            updated_user = await repository.users.get(user_id=self.user_id)
+            updated_order = await repository.stars_orders.get(order.id)
+
+        self.assertIsNotNone(failed)
+        self.assertIsNone(repeated)
+        self.assertIsNotNone(updated_user)
+        assert updated_user is not None
+        self.assertIsNotNone(updated_order)
+        assert updated_order is not None
+        self.assertEqual(updated_user.balance_cents, 125)
+        self.assertEqual(updated_order.status, StarsOrderStatus.FAILED)
+        self.assertEqual(
+            updated_order.provider_status,
+            "delivery_failed_refunded_to_balance",
+        )
+
+    async def test_fail_and_refund_does_not_refund_completed_order(self) -> None:
+        async with self.session_pool() as session:
+            repository = Repository(session=session)
+            user = User(
+                id=self.user_id,
+                name="Completed Order User",
+                language="en",
+                language_code="en",
+            )
+            await repository.uow.commit(user)
+            order = StarsOrder(
+                user_id=self.user_id,
+                recipient_username="integration_user",
+                stars_count=50,
+                product_type=StarsOrderProductType.STARS,
+                premium_months=None,
+                recipient_user_id=None,
+                gift_id=None,
+                gift_message=None,
+                gift_sender_private=None,
+                amount_cents=125,
+                payment_provider=StarsPaymentProvider.CRYPTO_BOT,
+                payment_currency="USDT",
+                status=StarsOrderStatus.COMPLETED,
+            )
+            await repository.uow.commit(order)
+
+            result = await repository.stars_orders.fail_and_refund(
+                order_id=order.id,
+                current_statuses=[StarsOrderStatus.FULFILLING],
+                error_text="boom",
+                failed_at=datetime.now(UTC),
+            )
+            updated_user = await repository.users.get(user_id=self.user_id)
+
+        self.assertIsNone(result)
+        self.assertIsNotNone(updated_user)
+        assert updated_user is not None
+        self.assertEqual(updated_user.balance_cents, 0)
+
+    async def test_pending_polling_skips_legacy_topup_orders(self) -> None:
+        async with self.session_pool() as session:
+            repository = Repository(session=session)
+            user = User(
+                id=self.user_id,
+                name="Polling User",
+                language="en",
+                language_code="en",
+            )
+            await repository.uow.commit(user)
+            stars_order = StarsOrder(
+                user_id=self.user_id,
+                recipient_username="integration_user",
+                stars_count=50,
+                product_type=StarsOrderProductType.STARS,
+                premium_months=None,
+                recipient_user_id=None,
+                gift_id=None,
+                gift_message=None,
+                gift_sender_private=None,
+                amount_cents=125,
+                payment_provider=StarsPaymentProvider.CRYPTO_BOT,
+                payment_currency="USDT",
+                status=StarsOrderStatus.PENDING_PAYMENT,
+            )
+            legacy_topup = StarsOrder(
+                user_id=self.user_id,
+                recipient_username="balance",
+                stars_count=0,
+                product_type=StarsOrderProductType.TOPUP,
+                premium_months=None,
+                recipient_user_id=None,
+                gift_id=None,
+                gift_message=None,
+                gift_sender_private=None,
+                amount_cents=125,
+                payment_provider=StarsPaymentProvider.CRYPTO_BOT,
+                payment_currency="USDT",
+                status=StarsOrderStatus.PENDING_PAYMENT,
+            )
+            await repository.uow.commit(stars_order)
+            await repository.uow.commit(legacy_topup)
+
+            pending = await repository.stars_orders.list_pending_for_polling(limit=200)
+
+        pending_ids = {order.id for order in pending}
+        self.assertIn(stars_order.id, pending_ids)
+        self.assertNotIn(legacy_topup.id, pending_ids)
+
     async def test_topup_credit_transaction_updates_balance_and_status_once(self) -> None:
         async with self.session_pool() as session:
             repository = Repository(session=session)

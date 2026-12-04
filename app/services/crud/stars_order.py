@@ -905,6 +905,27 @@ class StarsOrderService(CrudService):
         await self._clear_user_cache(user_id=user_id)
         return credited is not None
 
+    async def _fail_and_refund_order(
+        self,
+        *,
+        order_id: int,
+        error_text: str,
+    ) -> Optional[StarsOrderDto]:
+        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
+            failed = await repository.stars_orders.fail_and_refund(
+                order_id=order_id,
+                current_statuses=[
+                    StarsOrderStatus.PAYMENT_CONFIRMED,
+                    StarsOrderStatus.FULFILLING,
+                ],
+                error_text=error_text,
+                failed_at=datetime_now(),
+            )
+        if failed is None:
+            return None
+        await self._clear_user_cache(user_id=int(failed.user_id))
+        return failed.dto()
+
     async def _clear_user_cache(self, *, user_id: int) -> None:
         cache_key: str = build_key("cache", "get_user", user_id=user_id)
         await self.redis.delete(cache_key)

@@ -408,6 +408,9 @@ class StarsSellOrderService(CrudService):
             if order.status in {
                 StarsSellOrderStatus.PAID_HOLD,
                 StarsSellOrderStatus.COMPLETED,
+                StarsSellOrderStatus.CANCELED,
+                StarsSellOrderStatus.REJECTED,
+                StarsSellOrderStatus.REFUNDED,
             }:
                 return order.dto()
             if order.status != StarsSellOrderStatus.PENDING_PAYMENT:
@@ -515,9 +518,10 @@ class StarsSellOrderService(CrudService):
         note: str | None = None,
     ) -> StarsSellOrderDto:
         now = datetime_now()
+        # A paid order holds user funds: rejecting it without a refund would keep
+        # the Stars forever, and mark_refunded() only accepts PAID_HOLD afterwards.
         allowed_statuses = [
             StarsSellOrderStatus.PENDING_PAYMENT,
-            StarsSellOrderStatus.PAID_HOLD,
         ]
         async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
             order = await repository.stars_sell_orders.get(order_id=order_id)

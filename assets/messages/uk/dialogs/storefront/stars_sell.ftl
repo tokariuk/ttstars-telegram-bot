@@ -114,3 +114,5 @@ messages-stars_sell_payment_confirmed =
     <tr><td>Доступно після</td><td><code>{ $payout_available_at }</code></td></tr>
     <tr><td>Холд</td><td><code>{ $hold_days_text }</code></td></tr>
     </table>
+
+messages-stars_sell_payment_duplicate_refunded = <blockquote><b><tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Повторну оплату повернено</b></blockquote> Другу оплату за заявкою <code>{ $order_id }</code> повернено автоматично. Перша оплата досі обробляється.

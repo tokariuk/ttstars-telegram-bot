@@ -3,9 +3,17 @@ Platega Callback Handler
 """
 
 import json
+import hmac
 from typing import Any, Dict, Optional
 
 from .exceptions import PlategaValidationError
+
+
+def _secure_equals(left: str, right: str) -> bool:
+    try:
+        return hmac.compare_digest(left.encode("utf-8"), right.encode("utf-8"))
+    except (TypeError, UnicodeEncodeError):
+        return False
 
 
 class PlategaCallback:
@@ -136,12 +144,12 @@ class PlategaCallback:
         self._validated = True
 
         # Validate credentials
-        if not received_merchant_id or received_merchant_id != self.merchant_id:
+        if not received_merchant_id or not _secure_equals(received_merchant_id, self.merchant_id):
             self.validation_error = "Invalid or missing X-MerchantId header"
             self._is_valid = False
             return False
 
-        if not received_secret or received_secret != self.secret:
+        if not received_secret or not _secure_equals(received_secret, self.secret):
             self.validation_error = "Invalid or missing X-Secret header"
             self._is_valid = False
             return False

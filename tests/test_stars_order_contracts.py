@@ -13,7 +13,10 @@ from app.enums.stars_order import (
 )
 from app.models.dto.stars_order import StarsOrderDto
 from app.services.crud.stars_order import StarsOrderService
-from app.services.crud.stars_order_support.fulfillment import fulfill_paid_order
+from app.services.crud.stars_order_support.fulfillment import (
+    _fulfill_topup_order,
+    fulfill_paid_order,
+)
 from app.services.crud.stars_order_support.invoices import create_and_attach_invoice
 from app.services.crud.stars_order_support.pricing import CheckoutPricing
 from app.services.crud.stars_order_support.runtime_ops import mark_failed_and_refund
@@ -114,27 +117,30 @@ class StarsOrderFulfillmentContractTests(unittest.IsolatedAsyncioTestCase):
 
 
 class RefundContextFake:
-    def __init__(self, failed: StarsOrderDto, refunded: StarsOrderDto) -> None:
-        self.responses = [failed, refunded]
-        self.credited: tuple[int, int] | None = None
+    def __init__(self, refunded: StarsOrderDto) -> None:
+        self.refunded = refunded
+        self.failed_order_id: int | None = None
+        self.error_text: str | None = None
 
-    async def _update_order(self, *, order_id: int, **data: Any) -> StarsOrderDto | None:
-        return self.responses.pop(0)
-
-    async def _credit_user_balance(self, *, user_id: int, amount_cents: int) -> bool:
-        self.credited = (user_id, amount_cents)
-        return True
+    async def _fail_and_refund_order(
+        self,
+        *,
+        order_id: int,
+        error_text: str,
+    ) -> StarsOrderDto | None:
+        self.failed_order_id = order_id
+        self.error_text = error_text
+        return self.refunded
 
 
 class StarsOrderRefundContractTests(unittest.IsolatedAsyncioTestCase):
     async def test_failed_paid_order_is_refunded_and_returns_latest_order(self) -> None:
         order = order_dto(status=StarsOrderStatus.FULFILLING)
-        failed = order_dto(status=StarsOrderStatus.FAILED)
         refunded = order_dto(
             status=StarsOrderStatus.FAILED,
             provider_status="delivery_failed_refunded_to_balance",
         )
-        service = RefundContextFake(failed, refunded)
+        service = RefundContextFake(refunded)
 
         result = await mark_failed_and_refund(
             service=cast(StarsOrderService, service),
@@ -145,7 +151,54 @@ class StarsOrderRefundContractTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertIs(result, refunded)
-        self.assertEqual(service.credited, (7, 125))
+        self.assertEqual(service.failed_order_id, order.id)
+        self.assertEqual(service.error_text, "delivery failed")
+
+
+class LegacyTopupContextFake:
+    def __init__(self, canceled: StarsOrderDto) -> None:
+        self.canceled = canceled
+        self.transition_calls: list[dict[str, Any]] = []
+        self.credited = False
+
+    async def _transition_order_status(self, **data: Any) -> StarsOrderDto | None:
+        self.transition_calls.append(data)
+        return self.canceled
+
+    async def _credit_user_balance(self, *, user_id: int, amount_cents: int) -> bool:
+        self.credited = True
+        return True
+
+
+class LegacyTopupFulfillmentContractTests(unittest.IsolatedAsyncioTestCase):
+    async def test_legacy_topup_row_is_canceled_instead_of_credited(self) -> None:
+        order = order_dto(
+            product_type=StarsOrderProductType.TOPUP,
+            stars_count=0,
+            status=StarsOrderStatus.FULFILLING,
+        )
+        canceled = order_dto(
+            product_type=StarsOrderProductType.TOPUP,
+            stars_count=0,
+            status=StarsOrderStatus.CANCELED,
+            provider_status="legacy_topup_migrated",
+        )
+        service = LegacyTopupContextFake(canceled)
+
+        result = await _fulfill_topup_order(
+            service=cast(StarsOrderService, service),
+            order=order,
+            order_error_cls=RuntimeError,
+        )
+
+        self.assertIs(result, canceled)
+        self.assertFalse(service.credited)
+        self.assertEqual(len(service.transition_calls), 1)
+        call = service.transition_calls[0]
+        self.assertEqual(call["order_id"], order.id)
+        self.assertEqual(call["from_statuses"], [StarsOrderStatus.FULFILLING])
+        self.assertEqual(call["to_status"], StarsOrderStatus.CANCELED)
+        self.assertEqual(call["provider_status"], "legacy_topup_migrated")
 
 
 class WebhookFulfillmentContextFake:

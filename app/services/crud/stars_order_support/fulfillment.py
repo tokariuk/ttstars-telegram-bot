@@ -89,32 +89,18 @@ async def _fulfill_topup_order(
     order: StarsOrderDto,
     order_error_cls: type[Exception],
 ) -> StarsOrderDto:
-    credited = await service._credit_user_balance(
-        user_id=order.user_id,
-        amount_cents=order.amount_cents,
-    )
-    if not credited:
-        retrying = await service._update_order(
-            order_id=order.id,
-            status=StarsOrderStatus.PAYMENT_CONFIRMED,
-            provider_status="topup_credit_retry",
-            fragment_error="Failed to credit user balance.",
-            failed_at=None,
-        )
-        if retrying is None:
-            raise order_error_cls("Failed to mark top-up order for retry.")
-        return retrying
-
-    completed_topup = await service._update_order(
+    # Top-ups are fulfilled exclusively from balance_topups. A top-up row that
+    # still lives in store_orders is a legacy copy made by migration 015, and
+    # crediting it here as well would pay the same payment twice.
+    canceled = await service._transition_order_status(
         order_id=order.id,
-        status=StarsOrderStatus.COMPLETED,
-        provider_status="topup_completed",
-        fragment_tx_hash=None,
-        fulfilled_at=datetime_now(),
+        from_statuses=[StarsOrderStatus.FULFILLING],
+        to_status=StarsOrderStatus.CANCELED,
+        canceled_at=datetime_now(),
+        provider_status="legacy_topup_migrated",
+        fragment_error="Legacy top-up rows are fulfilled from balance_topups.",
     )
-    if completed_topup is None:
-        raise order_error_cls("Failed to mark top-up order as completed.")
-    return completed_topup
+    return canceled or order
 
 
 async def _fulfill_gift_order(

@@ -4,10 +4,10 @@ from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Any, Optional, cast
 
-from sqlalchemy import Select, and_, desc, func, literal, or_, select, union_all
+from sqlalchemy import Select, and_, desc, func, literal, or_, select, union_all, update
 
 from app.enums.stars_order import StarsOrderProductType, StarsOrderStatus, StarsPaymentProvider
-from app.models.sql import StarsOrder
+from app.models.sql import StarsOrder, User
 from app.services.postgres.repositories.base import BaseRepository
 
 
@@ -324,7 +324,10 @@ class StarsOrdersRepository(BaseRepository):
             StarsOrderStatus.FULFILLING.value,
         )
         query: Select[tuple[StarsOrder]] = select(StarsOrder).where(
-            StarsOrder.status.in_(statuses)
+            StarsOrder.status.in_(statuses),
+            # Top-ups live in balance_topups; legacy copies in store_orders must
+            # never be polled (they would credit a payment twice, see migration 019).
+            StarsOrder.product_type != StarsOrderProductType.TOPUP.value,
         )
         if pending_created_after is not None:
             query = query.where(
@@ -486,3 +489,58 @@ class StarsOrdersRepository(BaseRepository):
             load_result=True,
             **data,
         )
+
+    async def fail_and_refund(
+        self,
+        *,
+        order_id: int,
+        current_statuses: list[StarsOrderStatus],
+        error_text: str,
+        failed_at: datetime,
+    ) -> Optional[StarsOrder]:
+        """Fail an order and credit its price back, atomically.
+
+        The status change is a compare-and-swap, so an order that was completed
+        concurrently is never failed or refunded. The balance credit and the
+        refund marker are written in the same transaction as the status change,
+        so a crash cannot leave a refunded order without its marker (or the
+        reverse).
+        """
+
+        updated = await self.session.execute(
+            update(StarsOrder)
+            .where(
+                StarsOrder.id == order_id,
+                StarsOrder.status.in_([status.value for status in current_statuses]),
+            )
+            .values(
+                status=StarsOrderStatus.FAILED.value,
+                failed_at=failed_at,
+                fragment_error=error_text,
+                provider_status="delivery_failed",
+            )
+            .returning(StarsOrder.user_id, StarsOrder.amount_cents)
+        )
+        row = updated.one_or_none()
+        if row is None:
+            return None
+
+        user_id = int(row.user_id)
+        amount_cents = int(row.amount_cents)
+        if amount_cents > 0:
+            credited = await self.session.execute(
+                update(User)
+                .where(User.id == user_id)
+                .values(balance_cents=User.balance_cents + amount_cents)
+            )
+            if credited.rowcount != 1:  # type: ignore[attr-defined]
+                raise RuntimeError(
+                    f"Failed to refund order {order_id}: user {user_id} was not updated."
+                )
+            await self.session.execute(
+                update(StarsOrder)
+                .where(StarsOrder.id == order_id)
+                .values(provider_status="delivery_failed_refunded_to_balance")
+            )
+        await self.session.commit()
+        return await self._get(StarsOrder, StarsOrder.id == order_id)

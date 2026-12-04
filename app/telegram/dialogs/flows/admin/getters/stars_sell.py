@@ -478,10 +478,8 @@ async def stars_sell_admin_details_getter(
             )
         )
         show_complete_action = order.status == StarsSellOrderStatus.PAID_HOLD
-        show_reject_action = order.status in {
-            StarsSellOrderStatus.PENDING_PAYMENT,
-            StarsSellOrderStatus.PAID_HOLD,
-        }
+        # Paid orders hold user funds: they must be refunded, not rejected.
+        show_reject_action = order.status == StarsSellOrderStatus.PENDING_PAYMENT
 
     text = with_notice(text=text_body, notice=consume_notice(dialog_manager))
     return {

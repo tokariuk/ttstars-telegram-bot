@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, cast
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.enums.stars_order import StarsOrderProductType, StarsOrderStatus, StarsPaymentProvider
+from app.enums.stars_order import StarsOrderProductType, StarsPaymentProvider
 from app.models.sql import User
 from app.models.sql.stars_order import StarsOrder
 from app.services.postgres import SQLSessionContext
@@ -121,37 +121,17 @@ async def mark_failed_and_refund(
     order_error_cls: type[Exception],
     logger: logging.Logger,
 ) -> StarsOrderDto:
-    failed = await service._update_order(
-        order_id=order.id,
-        status=StarsOrderStatus.FAILED,
-        failed_at=datetime_now(),
-        fragment_error=error_text,
-        provider_status="delivery_failed",
-    )
-    if failed is None:
+    failed = await service._fail_and_refund_order(order_id=order.id, error_text=error_text)
+    if failed is not None:
+        return failed
+
+    # The compare-and-swap lost: another worker already completed or failed this
+    # order. Returning the current state means an already delivered order is not
+    # refunded a second time.
+    latest = await service.get(order_id=order.id)
+    if latest is None:
         raise order_error_cls("Failed to mark order as failed.")
-
-    if failed.amount_cents <= 0:
-        return failed
-
-    refunded = await service._credit_user_balance(
-        user_id=failed.user_id,
-        amount_cents=failed.amount_cents,
-    )
-    if not refunded:
-        logger.error(
-            ("Order %s failed, but refund to user balance failed (user_id=%s, amount_cents=%s)."),
-            failed.id,
-            failed.user_id,
-            failed.amount_cents,
-        )
-        return failed
-
-    refunded_order = await service._update_order(
-        order_id=failed.id,
-        provider_status="delivery_failed_refunded_to_balance",
-    )
-    return refunded_order if refunded_order is not None else failed
+    return latest
 
 
 async def _load_locked_order(*, session: AsyncSession, order_id: int) -> StarsOrder | None:
@@ -171,7 +151,10 @@ async def _load_locked_user(*, session: AsyncSession, user_id: int) -> User | No
 
 
 async def _finalize_if_non_rewardable(*, session: AsyncSession, order: StarsOrder) -> bool:
-    if order.product_type != StarsOrderProductType.TOPUP.value:
+    if (
+        order.product_type != StarsOrderProductType.TOPUP.value
+        and order.payment_provider != StarsPaymentProvider.BALANCE.value
+    ):
         return False
     await _mark_referral_processed_empty(session=session, order=order)
     return True

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.enums.stars_order import (
+    StarsOrderProductType,
     StarsOrderStatus,
     StarsPaymentProvider,
 )
@@ -29,6 +30,12 @@ if TYPE_CHECKING:
     from app.services.crud.stars_order import StarsOrderService
 
 
+def _is_legacy_topup_order(order: StarsOrderDto) -> bool:
+    """Legacy top-up copies live in store_orders but are credited via balance_topups."""
+
+    return order.product_type == StarsOrderProductType.TOPUP
+
+
 async def process_ton_invoice_webhook_payment(
     *,
     service: StarsOrderService,
@@ -49,6 +56,10 @@ async def process_ton_invoice_webhook_payment(
             provider=StarsPaymentProvider.TON_PAY,
             provider_reference=normalized_invoice_id,
         )
+    if order_raw is not None and _is_legacy_topup_order(order_raw.dto()):
+        # Migration 019 cancels these copies; the canonical balance_topups row
+        # must receive the webhook instead.
+        order_raw = None
     if order_raw is not None:
         order = order_raw.dto()
         if normalized_status is not None and order.provider_status != normalized_status:
@@ -95,7 +106,7 @@ async def process_crypto_webhook_invoice(
     invoice_id: int,
 ) -> StarsOrderDto | None:
     order = await process_crypto_order_invoice(service=service, invoice_id=invoice_id)
-    if order is not None:
+    if order is not None and not _is_legacy_topup_order(order):
         return order
     return await _process_topup_fallback(
         service=service,
@@ -116,7 +127,7 @@ async def process_lzt_webhook_invoice(
         invoice_id=invoice_id,
         payment_id=payment_id,
     )
-    if order is not None:
+    if order is not None and not _is_legacy_topup_order(order):
         return order
     return await _process_topup_fallback(
         service=service,
@@ -139,7 +150,7 @@ async def process_platega_webhook_payment(
         payment_payload=payment_payload,
         webhook_status=webhook_status,
     )
-    if order is not None:
+    if order is not None and not _is_legacy_topup_order(order):
         return order
     return await _process_topup_fallback(
         service=service,
@@ -163,7 +174,7 @@ async def process_heleket_webhook_invoice(
         order_id=order_id,
         webhook_status=webhook_status,
     )
-    if order is not None:
+    if order is not None and not _is_legacy_topup_order(order):
         return order
     return await _process_topup_fallback(
         service=service,
@@ -187,7 +198,7 @@ async def process_xrocket_webhook_invoice(
         invoice_id=invoice_id,
         webhook_status=webhook_status,
     )
-    if order is not None:
+    if order is not None and not _is_legacy_topup_order(order):
         return order
     return await _process_topup_fallback(
         service=service,
