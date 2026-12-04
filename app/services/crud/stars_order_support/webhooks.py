@@ -317,7 +317,9 @@ async def process_monobank_webhook_event(
         provider_reference=_monobank_item_id(service=service, item_id=item_id),
         paid_at=datetime_now(),
     )
-    return await _try_fulfill_after_paid(service=service, order=transitioned or dto)
+    # The polling loop performs the fulfillment so it can also notify the user;
+    # orders completed here would never produce a payment message.
+    return transitioned or dto
 
 
 async def process_monobank_topup_event(
@@ -363,10 +365,8 @@ async def process_monobank_topup_event(
         provider_reference=_monobank_item_id(service=service, item_id=item_id),
         paid_at=datetime_now(),
     )
-    return await service._process_topup_webhook(
-        topup=transitioned or topup,
-        provider_status=provider_status,
-    )
+    # See the order path: fulfillment and its notification stay in the poller.
+    return service._topup_to_order_dto(topup=transitioned or topup)
 
 
 def _monobank_item_id(*, service: StarsOrderService, item_id: str | None) -> str | None:

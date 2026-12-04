@@ -230,6 +230,8 @@ class MonobankWebhookFastPathTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(transition_kwargs["to_status"], StarsOrderStatus.PAYMENT_CONFIRMED)
         self.assertEqual(transition_kwargs["provider_status"], "paid_webhook")
         self.assertEqual(transition_kwargs["provider_reference"], "item-1")
+        # Fulfillment stays in the polling loop, which also notifies the buyer.
+        service._fulfill_paid_order.assert_not_awaited()
 
     async def test_underpayment_does_not_credit(self) -> None:
         service, _ = await self._run(amount_minor=10_000)
