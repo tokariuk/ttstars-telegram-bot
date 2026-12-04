@@ -1,12 +1,32 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
+from decimal import Decimal
+from typing import Annotated, Any, Optional
 
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 
 from app.enums.stars_order import StarsOrderProductType, StarsOrderStatus, StarsPaymentProvider
 from app.models.base import PydanticModel
+
+
+def _normalize_usd_amount(value: Any) -> Any:
+    """Accept numeric JSON amounts and normalize them to the string contract.
+
+    Clients (including the Mini App) send ``amount_usd`` as a number for quotes,
+    which a plain ``str`` field rejects with 422.
+    """
+
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, Decimal)):
+        return format(Decimal(str(value)), "f")
+    if isinstance(value, float):
+        return format(Decimal(str(value)), "f")
+    return value
+
+
+UsdAmount = Annotated[str, BeforeValidator(_normalize_usd_amount)]
 
 
 class OrderResponse(PydanticModel):
@@ -57,7 +77,7 @@ class CreatePremiumOrderRequest(PydanticModel):
 
 class CreateTopupOrderRequest(PydanticModel):
     provider: StarsPaymentProvider
-    amount_usd: str = Field(min_length=1, max_length=32)
+    amount_usd: UsdAmount = Field(min_length=1, max_length=32)
 
 
 class QuoteRequest(PydanticModel):
@@ -65,7 +85,7 @@ class QuoteRequest(PydanticModel):
     provider: StarsPaymentProvider
     stars_count: Optional[int] = Field(default=None, ge=1)
     months: Optional[int] = Field(default=None, ge=1)
-    amount_usd: Optional[str] = Field(default=None, max_length=32)
+    amount_usd: Optional[UsdAmount] = Field(default=None, max_length=32)
 
 
 class QuoteResponse(PydanticModel):
