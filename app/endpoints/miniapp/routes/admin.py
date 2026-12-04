@@ -27,6 +27,7 @@ from app.models.dto.miniapp import (
     AdminPromoEnabledRequest,
     AdminPromoResponse,
     AdminPromosResponse,
+    AdminResolveCheckRequest,
     AdminSellCompleteRequest,
     AdminSellOrdersPageResponse,
     AdminSellRejectRequest,
@@ -78,7 +79,7 @@ from ..serializers import (
     build_sell_order_response,
 )
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+router = APIRouter(prefix="/admin", tags=["admin"], include_in_schema=False)
 
 _SELL_REFUND_LOCK_TTL_SECONDS = 60
 
@@ -531,6 +532,30 @@ async def admin_close_check(
         not_found("Check was not found.")
     bot_username = await resolve_bot_username(request)
     return build_check_response(check=result.check, bot_username=bot_username)
+
+
+@router.post(
+    "/checks/{check_id}/resolve",
+    summary="Resolve a check stuck in processing after an ambiguous delivery error",
+)
+async def admin_resolve_check(
+    request: Request,
+    check_id: int,
+    payload: AdminResolveCheckRequest,
+    _admin: CurrentAdmin,
+    check_service: CheckServiceDep,
+) -> CheckResponse:
+    check = await check_service.get(check_id=check_id)
+    if check is None:
+        not_found("Check was not found.")
+    updated = await check_service.resolve_processing_check(
+        check_id=check_id,
+        resolution=payload.resolution,
+    )
+    if updated is None:
+        not_found("Check was not found.")
+    bot_username = await resolve_bot_username(request)
+    return build_check_response(check=updated, bot_username=bot_username)
 
 
 # --------------------------------------------------------------------------- #

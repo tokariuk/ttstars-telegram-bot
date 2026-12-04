@@ -14,7 +14,14 @@ from app.models.dto.miniapp import (
 )
 from app.utils.time import datetime_now
 
-from ..deps import ConfigDep, CurrentUser, RedisDep, UserServiceDep, resolve_bot_username
+from ..deps import (
+    ConfigDep,
+    CurrentUser,
+    RedisDep,
+    UserServiceDep,
+    ensure_user_not_blocked,
+    resolve_bot_username,
+)
 from ..security import verify_telegram_init_data, verify_telegram_login_data
 from ..serializers import build_user_response
 from ..sessions import issue_session, revoke_session
@@ -44,6 +51,7 @@ async def auth_telegram(
         full_name=verified.full_name,
         language_code=verified.language_code,
     )
+    ensure_user_not_blocked(user)
     if verified.start_param:
         await user_service.try_bind_referrer_from_start_payload(
             user_id=user.id,
@@ -80,6 +88,7 @@ async def auth_browser(
         full_name=verified.full_name,
         language_code=verified.language_code,
     )
+    ensure_user_not_blocked(user)
     issued = await issue_session(
         redis=redis,
         user_id=user.id,

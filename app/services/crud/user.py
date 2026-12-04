@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Optional
 
 from aiogram.types import User as AiogramUser
@@ -18,9 +18,11 @@ from app.services.postgres import SQLSessionContext
 from app.services.promo_codes import PromoCodeInfo, PromoCodeService
 from app.services.redis import redis_cache
 from app.utils.key_builder import build_key
+from app.utils.time import datetime_now
 
 _REFERRAL_START_RE = re.compile(r"^ref_(\d{1,20})$")
 _MAX_REFERRER_LOOKUP_DEPTH = 64
+_REFERRAL_BIND_WINDOW = timedelta(days=7)
 
 
 @dataclass(frozen=True, slots=True)
@@ -415,6 +417,10 @@ class UserService(CrudService):
             if user is None or referrer is None:
                 return False
             if user.referrer_id is not None:
+                return False
+            # Only fresh accounts can be attributed: otherwise an existing customer
+            # can be retroactively attached to any referrer.
+            if user.created_at is None or user.created_at < datetime_now() - _REFERRAL_BIND_WINDOW:
                 return False
 
             # Prevent referral loops for users that already have descendants.

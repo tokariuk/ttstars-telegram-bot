@@ -12,6 +12,7 @@ from aiogram_i18n import I18nContext, I18nMiddleware
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
+from app.endpoints.webhook_ip import parse_trusted_sources, validate_source_or_raise
 from app.enums.stars_order import (
     StarsOrderProductType,
     StarsOrderStatus,
@@ -26,8 +27,14 @@ logger = logging.getLogger(__name__)
 _CLOSE_RESULT_NOTICE_CALLBACK = "storefront_close_result_notice"
 
 
-def create_router(invoice_webhook_path: str) -> APIRouter:
+def create_router(
+    invoice_webhook_path: str,
+    *,
+    trusted_ips: str | None = None,
+    trust_forwarded_ip: bool = False,
+) -> APIRouter:
     router = APIRouter(tags=["ton-pay"])
+    trusted_sources = parse_trusted_sources(trusted_ips)
     normalized_invoice_webhook_path = _normalize_route_path(
         invoice_webhook_path,
         default="/ton-pay/webhook",
@@ -35,6 +42,11 @@ def create_router(invoice_webhook_path: str) -> APIRouter:
 
     @router.post(normalized_invoice_webhook_path)
     async def ton_invoice_webhook(request: Request) -> JSONResponse:
+        validate_source_or_raise(
+            request=request,
+            trusted_sources=trusted_sources,
+            trust_forwarded_ip=trust_forwarded_ip,
+        )
         try:
             raw_body = await request.body()
             payload = json.loads(raw_body.decode("utf-8") if raw_body else "{}")

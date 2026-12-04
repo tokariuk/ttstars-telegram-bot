@@ -37,12 +37,20 @@ def setup_fastapi(app: FastAPI, dispatcher: Dispatcher, bot: Bot) -> FastAPI:
     register_miniapp(app)
     app.include_router(legal_router)
     app.include_router(create_crypto_pay_router(normalized_crypto_path))
-    app.include_router(create_lzt_pay_router(normalized_lzt_path))
+    app.include_router(
+        create_lzt_pay_router(
+            normalized_lzt_path,
+            trusted_ips=config.lzt_pay.webhook_trusted_ips,
+            trust_forwarded_ip=config.lzt_pay.webhook_trust_forwarded_ip,
+        )
+    )
     app.include_router(create_platega_pay_router(normalized_platega_path))
     app.include_router(create_xrocket_pay_router(normalized_xrocket_path))
     app.include_router(
         create_ton_pay_router(
             config.ton_pay.invoice_webhook_path,
+            trusted_ips=config.ton_pay.invoice_webhook_trusted_ips,
+            trust_forwarded_ip=config.ton_pay.invoice_webhook_trust_forwarded_ip,
         )
     )
     app.include_router(

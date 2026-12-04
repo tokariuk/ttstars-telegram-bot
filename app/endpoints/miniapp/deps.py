@@ -102,6 +102,11 @@ def _parse_bearer(authorization: str | None) -> str | None:
     return token or None
 
 
+def ensure_user_not_blocked(user: UserDto) -> None:
+    if user.blocked_at is not None:
+        forbidden("This account is blocked.")
+
+
 async def require_user(
     request: Request,
     authorization: Annotated[str | None, Header()] = None,
@@ -115,6 +120,7 @@ async def require_user(
         redis=redis,
         token=token,
         ttl_seconds=config.telegram.miniapp_session_ttl_seconds,
+        max_ttl_seconds=config.telegram.miniapp_session_max_ttl_seconds,
     )
     if resolved is None:
         unauthorized("Session is expired or invalid.")
@@ -122,6 +128,7 @@ async def require_user(
     user = await user_service.get(user_id=resolved.user_id)
     if user is None:
         unauthorized("User was not found.")
+    ensure_user_not_blocked(user)
     return AuthContext(token=token, user=user)
 
 

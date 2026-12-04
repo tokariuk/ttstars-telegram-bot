@@ -5,6 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, status
 
+from app.endpoints.webhook_ip import parse_trusted_sources, validate_source_or_raise
 from app.services.crud.stars_order import StarsOrderService
 from app.services.lzt_pay import LZTPayService
 from app.utils import mjson
@@ -40,9 +41,15 @@ def _extract_payload(value: Any) -> dict[str, Any] | None:
     return value
 
 
-def create_router(path: str) -> APIRouter:
+def create_router(
+    path: str,
+    *,
+    trusted_ips: str | None = None,
+    trust_forwarded_ip: bool = False,
+) -> APIRouter:
     normalized_path = normalize_route_path(path)
     router = APIRouter(include_in_schema=False)
+    trusted_sources = parse_trusted_sources(trusted_ips)
 
     async def lzt_pay_webhook(request: Request) -> dict[str, bool]:
         lzt_pay_service: LZTPayService = request.app.state.lzt_pay_service
@@ -52,6 +59,12 @@ def create_router(path: str) -> APIRouter:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="LZT Pay is not configured.",
             )
+
+        validate_source_or_raise(
+            request=request,
+            trusted_sources=trusted_sources,
+            trust_forwarded_ip=trust_forwarded_ip,
+        )
 
         raw_body = await request.body()
         payload = mjson.decode(raw_body)

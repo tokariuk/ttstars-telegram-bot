@@ -54,7 +54,7 @@ async def list_checks(
     request: Request,
     auth: CurrentUser,
     check_service: CheckServiceDep,
-    page: Annotated[int, Query(ge=0)] = 0,
+    page: Annotated[int, Query(ge=0, le=1000)] = 0,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
     active_only: bool = False,
 ) -> ChecksPageResponse:

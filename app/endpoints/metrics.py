@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import asyncio
 from decimal import Decimal
+from typing import Annotated
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import PlainTextResponse
 
 from app.enums.stars_order import StarsOrderProductType, StarsPaymentProvider
+from app.models.config import AppConfig
 from app.models.dto.metrics import (
     LolzForumMetricsResponse,
     OrdersStatsResponse,
@@ -30,8 +32,40 @@ from app.stars import (
     premium_months_options,
     price_usd_for_cents,
 )
+from app.utils.secure import secure_equals
 
 router: APIRouter = APIRouter(prefix="/api/metrics", tags=["metrics"])
+
+
+def _configured_metrics_token(config: AppConfig) -> str:
+    secret = config.server.metrics_api_key
+    return (secret.get_secret_value() if secret is not None else "").strip()
+
+
+async def require_metrics_token(
+    request: Request,
+    x_metrics_token: Annotated[str | None, Header()] = None,
+) -> None:
+    """Gate financial metrics behind a deployment token.
+
+    The endpoint is disabled (404) when no token is configured, so an operator
+    must opt in explicitly instead of leaking revenue by default.
+    """
+
+    config: AppConfig = request.app.state.config
+    expected = _configured_metrics_token(config)
+    if not expected:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found.",
+        )
+    provided = (x_metrics_token or "").strip()
+    if not provided or not secure_equals(provided, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unauthorized.",
+        )
+
 
 _PROVIDER_DISPLAY_NAMES: dict[StarsPaymentProvider, str] = {
     StarsPaymentProvider.CRYPTO_BOT: "CryptoBot",
@@ -186,7 +220,7 @@ async def get_payment_fees(request: Request) -> PaymentFeesResponse:
     )
 
 
-@router.get("/stats")
+@router.get("/stats", dependencies=[Depends(require_metrics_token)])
 async def get_storefront_stats(request: Request) -> StorefrontStatsResponse:
     stars_order_service: StarsOrderService = request.app.state.stars_order_service
     user_service: UserService = request.app.state.user_service

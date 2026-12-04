@@ -82,7 +82,7 @@ async def create_sell_order(
 async def list_sell_orders(
     auth: CurrentUser,
     stars_sell_order_service: StarsSellOrderServiceDep,
-    page: Annotated[int, Query(ge=0)] = 0,
+    page: Annotated[int, Query(ge=0, le=1000)] = 0,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> SellOrdersPageResponse:
     orders, has_next, total_pages = await stars_sell_order_service.list_recent_page(

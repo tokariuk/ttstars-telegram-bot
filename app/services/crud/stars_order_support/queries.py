@@ -127,6 +127,24 @@ async def list_recent_orders(
     return merged[:limit]
 
 
+_MAX_PAGE_FETCH_LIMIT = 10_000
+
+
+def _clamped_fetch_limit(*, page: int, page_size: int) -> int:
+    safe_page = max(0, page)
+    safe_page_size = max(1, page_size)
+    return min(safe_page * safe_page_size + safe_page_size + 1, _MAX_PAGE_FETCH_LIMIT)
+
+
+def _page_window(*, total_count: int, page: int, page_size: int) -> tuple[bool, int]:
+    # Only the first _MAX_PAGE_FETCH_LIMIT rows are reachable through the API, so
+    # pagination must not advertise pages beyond that window.
+    safe_page_size = max(1, page_size)
+    reachable = min(max(total_count, 0), _MAX_PAGE_FETCH_LIMIT)
+    total_pages = max(1, (reachable + safe_page_size - 1) // safe_page_size)
+    return max(0, page) + 1 < total_pages, total_pages
+
+
 async def list_recent_orders_page(
     *,
     service: StarsOrderService,
@@ -137,7 +155,7 @@ async def list_recent_orders_page(
     safe_page = max(0, page)
     safe_page_size = max(1, page_size)
     offset = safe_page * safe_page_size
-    fetch_limit = offset + safe_page_size + 1
+    fetch_limit = _clamped_fetch_limit(page=safe_page, page_size=safe_page_size)
     async with SQLSessionContext(session_pool=service.session_pool) as (repository, _uow):
         orders_count = await repository.stars_orders.count_by_user(user_id=user_id)
         topups_count = await repository.balance_topups.count_by_user(
@@ -160,8 +178,11 @@ async def list_recent_orders_page(
     merged.sort(key=lambda item: (item.created_at, item.id), reverse=True)
 
     total_count = orders_count + topups_count
-    total_pages = max(1, (total_count + safe_page_size - 1) // safe_page_size)
-    has_next = safe_page + 1 < total_pages
+    has_next, total_pages = _page_window(
+        total_count=total_count,
+        page=safe_page,
+        page_size=safe_page_size,
+    )
     page_orders = merged[offset : offset + safe_page_size]
     return page_orders, has_next, total_pages
 
@@ -181,7 +202,7 @@ async def list_admin_orders_page(
     safe_page = max(0, page)
     safe_page_size = max(1, page_size)
     safe_offset = safe_page * safe_page_size
-    fetch_limit = safe_offset + safe_page_size + 1
+    fetch_limit = _clamped_fetch_limit(page=safe_page, page_size=safe_page_size)
     async with SQLSessionContext(session_pool=service.session_pool) as (repository, _uow):
         orders_count = await repository.stars_orders.count_for_admin(
             user_id=user_id,
@@ -226,8 +247,11 @@ async def list_admin_orders_page(
     merged.sort(key=lambda item: (item.created_at, item.id), reverse=True)
 
     total_count = orders_count + topups_count
-    total_pages = max(1, (total_count + safe_page_size - 1) // safe_page_size)
-    has_next = safe_page + 1 < total_pages
+    has_next, total_pages = _page_window(
+        total_count=total_count,
+        page=safe_page,
+        page_size=safe_page_size,
+    )
     page_orders = merged[safe_offset : safe_offset + safe_page_size]
     return page_orders, has_next, total_pages
 

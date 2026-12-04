@@ -184,7 +184,7 @@ async def validate_recipient(
 async def list_orders(
     auth: CurrentUser,
     stars_order_service: StarsOrderServiceDep,
-    page: Annotated[int, Query(ge=0)] = 0,
+    page: Annotated[int, Query(ge=0, le=1000)] = 0,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> OrdersPageResponse:
     orders, has_next, total_pages = await stars_order_service.list_recent_page(

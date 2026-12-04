@@ -157,6 +157,9 @@ def _prepare_external_premium_payload(
     )
 
 
+_MAX_TOPUP_AMOUNT_CENTS = 1_000_000
+
+
 def _prepare_external_topup_payload(
     *,
     user_id: int,
@@ -165,6 +168,8 @@ def _prepare_external_topup_payload(
 ) -> ExternalOrderPayload:
     if forced_amount_cents is None or forced_amount_cents < 100:
         raise validation_error_cls("Top-up amount is invalid.")
+    if forced_amount_cents > _MAX_TOPUP_AMOUNT_CENTS:
+        raise validation_error_cls("Top-up amount is too large.")
     return ExternalOrderPayload(
         recipient_username="balance",
         stars_count=0,
