@@ -27,7 +27,7 @@ def _user(*, blocked: bool) -> UserDto:
         name="Mini App User",
         language="en",
         language_code="en",
-        blocked_at=datetime(2026, 1, 1, tzinfo=UTC) if blocked else None,
+        banned_at=datetime(2026, 1, 1, tzinfo=UTC) if blocked else None,
     )
 
 
@@ -66,10 +66,21 @@ class MiniAppBlockedUserTests(unittest.IsolatedAsyncioTestCase):
 class MiniAppLoginBlockedUserTests(unittest.IsolatedAsyncioTestCase):
     def test_blocked_helper_raises_forbidden(self) -> None:
         with self.assertRaises(ApiError) as raised:
-            deps.ensure_user_not_blocked(_user(blocked=True))
+            deps.ensure_user_not_banned(_user(blocked=True))
 
         self.assertEqual(raised.exception.status_code, 403)
         self.assertEqual(raised.exception.code, ErrorCode.FORBIDDEN)
+
+    def test_delivery_telemetry_is_not_a_ban(self) -> None:
+        user = UserDto(
+            id=7,
+            name="Telemetry User",
+            language="en",
+            blocked_at=datetime(2026, 1, 1, tzinfo=UTC),
+            banned_at=None,
+        )
+
+        deps.ensure_user_not_banned(user)
 
 
 if __name__ == "__main__":

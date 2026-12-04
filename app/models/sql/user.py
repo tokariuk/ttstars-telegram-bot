@@ -45,6 +45,7 @@ class User(Base, TimestampMixin):
         nullable=True,
     )
     blocked_at: Mapped[Optional[datetime]] = mapped_column()
+    banned_at: Mapped[Optional[datetime]] = mapped_column()
 
     def dto(self) -> UserDto:
         return UserDto.model_validate(self)

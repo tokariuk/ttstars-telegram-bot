@@ -277,9 +277,9 @@ async def admin_block_user(
 ) -> AdminUserResponse:
     if await user_service.get(user_id=user_id) is None:
         not_found("User was not found.")
-    user = await user_service.set_blocked_at(
+    user = await user_service.set_banned_at(
         user_id=user_id,
-        blocked_at=datetime_now() if payload.blocked else None,
+        banned_at=datetime_now() if payload.blocked else None,
     )
     if user is None:
         not_found("User was not found.")

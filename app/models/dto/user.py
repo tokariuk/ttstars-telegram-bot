@@ -18,6 +18,7 @@ class UserDto(ActiveRecordModel):
     referrer_id: Optional[int] = None
     bot_blocked: bool = False
     blocked_at: Optional[datetime] = None
+    banned_at: Optional[datetime] = None
 
     @property
     def url(self) -> str:

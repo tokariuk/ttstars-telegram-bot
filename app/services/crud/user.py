@@ -279,6 +279,22 @@ class UserService(CrudService):
         await self.clear_cache(user_id=user_id)
         return user_db.dto()
 
+    async def set_banned_at(
+        self,
+        *,
+        user_id: int,
+        banned_at: datetime | None,
+    ) -> Optional[UserDto]:
+        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
+            user_db = await repository.users.set_banned_at(
+                user_id=user_id,
+                banned_at=banned_at,
+            )
+            if user_db is None:
+                return None
+        await self.clear_cache(user_id=user_id)
+        return user_db.dto()
+
     async def add_balance(self, *, user_id: int, amount_cents: int) -> Optional[UserDto]:
         if amount_cents < 0:
             raise ValueError("amount_cents must be non-negative")

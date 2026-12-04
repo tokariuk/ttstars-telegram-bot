@@ -29,6 +29,7 @@ class AdminUserResponse(PydanticModel):
     referrer_id: Optional[int] = None
     bot_blocked: bool
     blocked_at: Optional[datetime] = None
+    banned_at: Optional[datetime] = None
 
 
 class AdminUsersPageResponse(PydanticModel):

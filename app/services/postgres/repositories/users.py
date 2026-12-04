@@ -154,6 +154,12 @@ class UsersRepository(BaseRepository):
         await self.session.commit()
         return cast(Optional[User], result.scalar_one_or_none())
 
+    async def set_banned_at(self, *, user_id: int, banned_at: datetime | None) -> Optional[User]:
+        query = update(User).where(User.id == user_id).values(banned_at=banned_at).returning(User)
+        result = await self.session.execute(query)
+        await self.session.commit()
+        return cast(Optional[User], result.scalar_one_or_none())
+
     async def add_balance(self, *, user_id: int, amount_cents: int) -> Optional[User]:
         if amount_cents <= 0:
             return await self.get(user_id=user_id)

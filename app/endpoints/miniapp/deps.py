@@ -102,9 +102,9 @@ def _parse_bearer(authorization: str | None) -> str | None:
     return token or None
 
 
-def ensure_user_not_blocked(user: UserDto) -> None:
-    if user.blocked_at is not None:
-        forbidden("This account is blocked.")
+def ensure_user_not_banned(user: UserDto) -> None:
+    if user.banned_at is not None:
+        forbidden("This account is banned.")
 
 
 async def require_user(
@@ -128,7 +128,7 @@ async def require_user(
     user = await user_service.get(user_id=resolved.user_id)
     if user is None:
         unauthorized("User was not found.")
-    ensure_user_not_blocked(user)
+    ensure_user_not_banned(user)
     return AuthContext(token=token, user=user)
 
 

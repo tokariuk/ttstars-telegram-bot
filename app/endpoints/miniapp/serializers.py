@@ -135,6 +135,7 @@ def build_admin_user_response(user: UserDto) -> AdminUserResponse:
         referrer_id=user.referrer_id,
         bot_blocked=user.bot_blocked,
         blocked_at=user.blocked_at,
+        banned_at=user.banned_at,
     )
 
 

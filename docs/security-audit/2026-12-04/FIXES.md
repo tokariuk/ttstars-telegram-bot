@@ -162,6 +162,16 @@
 - `order_verification.py`: `_force_reopen_failed()` больше не делает два независимых коммита.
 - Тесты: `tests/test_force_reopen_atomicity.py` (unit) и два сценария в `tests/integration/test_repositories.py` (идемпотентность и недостаток средств).
 
+## Хотфикс после SA-008 — разделение бана и телеметрии блокировки
+
+`blocked_at` выставляется не только админ-баном, но и когда пользователь сам блокирует бота (рассылка/`my_chat_member`). Проверка SA-008 начала трактовать это как бан и блокировала вернувшихся пользователей.
+
+- Миграция `020`: колонка `users.banned_at` — только для модерации.
+- `blocked_at` остаётся телеметрией «бот заблокирован» и больше не ограничивает доступ.
+- Бан в Mini App admin (`POST /v1/admin/users/{id}/block`) пишет `banned_at`.
+- Бот-middleware, `require_user` и оба логина проверяют `banned_at`.
+- Тесты: `test_user_blocked_middleware`, `test_miniapp_blocked_user` (включая «телеметрия не бан»).
+
 ## Второй проход (post-remediation)
 
 Повторный аудит изменённого кода: `REPORT-PASS2.md`, `findings-pass2.json` (16 находок).

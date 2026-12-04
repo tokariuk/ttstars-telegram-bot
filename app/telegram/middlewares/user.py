@@ -42,7 +42,7 @@ class UserMiddleware(EventTypedMiddleware):
 
         data["user"] = user
         data["user_is_new"] = user_is_new
-        if user.blocked_at is not None:
-            # Blocked accounts get no bot responses at all.
+        if user.banned_at is not None:
+            # Banned accounts get no bot responses at all.
             return None
         return await handler(event, data)
