@@ -260,6 +260,42 @@ class MonobankMiniappCatalogTests(unittest.TestCase):
         self.assertEqual(provider_title(StarsPaymentProvider.MONOBANK_PAY), "Monobank")
 
 
+class MonobankAccountResolutionTests(unittest.TestCase):
+    def test_finds_jar_by_prefixed_send_id(self) -> None:
+        service = _service()
+
+        resolved = service._find_jar_account_id(  # noqa: SLF001
+            [{"id": "acc-1", "sendId": "jar/jar123"}]
+        )
+
+        self.assertEqual(resolved, "acc-1")
+
+    def test_finds_jar_by_full_link_send_id(self) -> None:
+        service = _service()
+
+        resolved = service._find_jar_account_id(  # noqa: SLF001
+            [{"id": "acc-1", "sendId": "https://send.monobank.ua/jar/jar123"}]
+        )
+
+        self.assertEqual(resolved, "acc-1")
+
+    def test_ignores_other_jars(self) -> None:
+        service = _service()
+
+        resolved = service._find_jar_account_id(  # noqa: SLF001
+            [{"id": "acc-2", "sendId": "jar/other"}]
+        )
+
+        self.assertIsNone(resolved)
+
+    def test_build_pay_url_normalizes_send_id(self) -> None:
+        service = _service(jar_send_id="jar/jar123")
+
+        url = service.build_pay_url(amount_minor=40_000, code="TTABCDEF")
+
+        self.assertEqual(url, "https://send.monobank.ua/jar/jar123?a=400.00&t=TTABCDEF")
+
+
 class MonobankWebhookRegistrationTests(unittest.IsolatedAsyncioTestCase):
     async def test_registers_webhook_url(self) -> None:
         service = _service()

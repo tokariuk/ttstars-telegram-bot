@@ -289,7 +289,8 @@ class MonobankPayService:
 
     def build_pay_url(self, *, amount_minor: int, code: str) -> str:
         amount_text = (Decimal(amount_minor) / Decimal("100")).quantize(Decimal("0.01"))
-        return f"{self.send_base_url}/{self.jar_send_id}?a={amount_text}&t={code}"
+        jar_id = self._normalize_send_id(self.jar_send_id)
+        return f"{self.send_base_url}/{jar_id}?a={amount_text}&t={code}"
 
     @classmethod
     def generate_code(cls) -> str:
@@ -340,14 +341,27 @@ class MonobankPayService:
     def _find_jar_account_id(self, jars: Any) -> str | None:
         if not isinstance(jars, list):
             return None
+        expected_send_id = self._normalize_send_id(self.jar_send_id)
+        if not expected_send_id:
+            return None
         for jar in jars:
             if not isinstance(jar, dict):
                 continue
-            send_id = extract_optional_string(jar.get("sendId"))
+            send_id = self._normalize_send_id(extract_optional_string(jar.get("sendId")))
             jar_id = extract_optional_string(jar.get("id"))
-            if send_id == self.jar_send_id and jar_id is not None:
+            if send_id == expected_send_id and jar_id is not None:
                 return jar_id
         return None
+
+    @staticmethod
+    def _normalize_send_id(value: str | None) -> str:
+        """`client-info` returns jar send ids as ``jar/<id>``, links use ``<id>``."""
+
+        normalized = (value or "").strip().rstrip("/")
+        if not normalized:
+            return ""
+        normalized = normalized.split("?", 1)[0]
+        return normalized.rsplit("/", 1)[-1]
 
     @staticmethod
     def _parse_transfer(raw: Any) -> MonobankTransfer | None:
