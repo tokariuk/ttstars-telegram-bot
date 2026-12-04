@@ -42,21 +42,44 @@ def run_app(app: FastAPI, config: AppConfig) -> None:
 
 def run_polling(dispatcher: Dispatcher, bot: Bot, config: AppConfig) -> None:
     dispatcher.workflow_data.update(is_polling=True)
-    app: FastAPI = FastAPI(lifespan=polling_lifespan)
+    app: FastAPI = FastAPI(lifespan=polling_lifespan, **fastapi_kwargs(config))
     setup_fastapi(app=app, bot=bot, dispatcher=dispatcher)
     dispatcher.startup.register(polling_startup)
     return run_app(app=app, config=config)
 
 
+def require_webhook_secret(secret_token: str | None) -> str:
+    """Return the configured webhook secret or fail fast.
+
+    Webhook mode is unauthenticated without a secret, so an empty value must stop
+    the process instead of silently accepting every update.
+    """
+
+    value = (secret_token or "").strip()
+    if not value:
+        raise RuntimeError(
+            "TELEGRAM_WEBHOOK_SECRET must be set when the Telegram webhook mode is enabled."
+        )
+    return value
+
+
+def fastapi_kwargs(config: AppConfig) -> dict[str, Any]:
+    """Hide interactive docs and the OpenAPI schema unless explicitly enabled."""
+
+    if config.server.docs_enabled:
+        return {}
+    return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
+
 def run_webhook(dispatcher: Dispatcher, bot: Bot, config: AppConfig) -> None:
     dispatcher.workflow_data.update(is_polling=False)
-    app: FastAPI = FastAPI()
+    app: FastAPI = FastAPI(**fastapi_kwargs(config))
     setup_fastapi(app=app, bot=bot, dispatcher=dispatcher)
     handler: TelegramRequestHandler = TelegramRequestHandler(
         dispatcher=dispatcher,
         bot=bot,
         path=config.telegram.webhook_path,
-        secret_token=config.telegram.webhook_secret.get_secret_value(),
+        secret_token=require_webhook_secret(config.telegram.webhook_secret.get_secret_value()),
     )
     app.state.tg_webhook_handler = handler
     app.include_router(handler.router)

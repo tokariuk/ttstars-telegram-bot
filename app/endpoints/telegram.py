@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import secrets
 from typing import Annotated, Any, Optional
 
 from aiogram import Bot, Dispatcher
@@ -8,6 +7,8 @@ from aiogram.methods import TelegramMethod
 from aiogram.types import Update
 from aiogram_dialog.api.exceptions import UnknownIntent
 from fastapi import APIRouter, Body, Header, HTTPException, status
+
+from app.utils.secure import secure_equals
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +34,7 @@ class TelegramRequestHandler:
         """
         self.dispatcher = dispatcher
         self.bot = bot
-        self.secret_token = secret_token
+        self.secret_token = (secret_token or "").strip() or None
         self.router: APIRouter = APIRouter(
             on_startup=(self.startup,),
             on_shutdown=(self.shutdown,),
@@ -70,9 +71,10 @@ class TelegramRequestHandler:
         await self.bot.session.close()
 
     def verify_secret(self, telegram_secret_token: str) -> bool:
-        if self.secret_token:
-            return secrets.compare_digest(telegram_secret_token, self.secret_token)
-        return True
+        if not self.secret_token:
+            # Fail closed: an unconfigured webhook must never accept updates.
+            return False
+        return secure_equals(telegram_secret_token, self.secret_token)
 
     async def _feed_update(self, update: Update) -> None:
         try:
