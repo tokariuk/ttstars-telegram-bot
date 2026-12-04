@@ -7,7 +7,7 @@ import html
 import logging
 import time
 from datetime import datetime
-from typing import Final
+from typing import Any, Final
 
 from aiogram import Bot, F, Router
 from aiogram.types import (
@@ -21,7 +21,6 @@ from aiogram.types import (
 from aiogram_i18n import I18nContext, I18nMiddleware
 
 from app.enums.stars_order import (
-    StarsOrderProductType,
     StarsOrderStatus,
     StarsPaymentProvider,
 )
@@ -38,7 +37,13 @@ from app.telegram.keyboards.callback_data.order import (
     CDOrderCheckoutCancel,
     CDStarsSellInvoiceCancel,
 )
-from app.utils.localization import normalize_i18n_locale
+from app.telegram.notifications import (
+    close_notice_button_text as _close_notice_button_text,
+)
+from app.telegram.notifications import (
+    i18n_context_for_language as _i18n_context_for_language,
+)
+from app.telegram.notifications import notify_order_terminal
 from app.utils.routes import normalize_route_path
 
 logger: Final[logging.Logger] = logging.getLogger(name=__name__)
@@ -46,73 +51,6 @@ router: Final[Router] = Router(name=__name__)
 _stars_orders_task: asyncio.Task[None] | None = None
 _ton_payments_task: asyncio.Task[None] | None = None
 _CLOSE_RESULT_NOTICE_CALLBACK: Final[str] = "storefront_close_result_notice"
-
-
-def _close_notice_button_text(*, i18n: I18nContext, language: str) -> str:
-    with i18n.use_locale(normalize_i18n_locale(language)):
-        return str(i18n.messages.check_notice_close_button())
-
-
-def _tx_line(tx_hash: str | None) -> str:
-    if not tx_hash:
-        return ""
-    return f"\nTX: <code>{html.escape(tx_hash)}</code>"
-
-
-def _completed_text(
-    *,
-    i18n: I18nContext,
-    product_type: StarsOrderProductType,
-    stars_count: int,
-    recipient: str,
-    recipient_user_id: int | None,
-    premium_months: int | None,
-    amount_usd: str,
-    tx_hash: str | None,
-) -> str:
-    if product_type == StarsOrderProductType.TOPUP:
-        return i18n.get("messages-order_result_completed_topup", amount=amount_usd)
-    if product_type == StarsOrderProductType.GIFT:
-        return i18n.get(
-            "messages-order_result_completed_gift",
-            recipient_user_id=recipient_user_id or 0,
-            amount_usd=amount_usd,
-        )
-    if product_type == StarsOrderProductType.PREMIUM:
-        return i18n.get(
-            "messages-order_result_completed_premium",
-            recipient=html.escape(recipient),
-            premium_months=premium_months or 0,
-            tx_line=_tx_line(tx_hash),
-        )
-    return i18n.get(
-        "messages-order_result_completed_stars",
-        recipient=html.escape(recipient),
-        stars_count=stars_count,
-        tx_line=_tx_line(tx_hash),
-    )
-
-
-def _failed_text(
-    *,
-    i18n: I18nContext,
-    product_type: StarsOrderProductType,
-    amount_usd: str,
-) -> str:
-    if product_type == StarsOrderProductType.TOPUP:
-        return i18n.get("messages-order_result_failed_topup")
-    if product_type == StarsOrderProductType.GIFT:
-        return i18n.get("messages-order_result_failed_gift", amount_usd=amount_usd)
-    if product_type == StarsOrderProductType.PREMIUM:
-        return i18n.get("messages-order_result_failed_premium", amount_usd=amount_usd)
-    return i18n.get("messages-order_result_failed_stars", amount_usd=amount_usd)
-
-
-def _i18n_context_for_language(*, i18n_middleware: I18nMiddleware, language: str) -> I18nContext:
-    return i18n_middleware.new_context(
-        locale=normalize_i18n_locale(language),
-        data={},
-    )
 
 
 def _as_datetime_text(value: object) -> str:
@@ -145,59 +83,20 @@ async def _notify_order_result(
     i18n_middleware: I18nMiddleware,
     user_service: UserService,
     result: PaymentCheckResult,
+    redis: Any | None = None,
 ) -> None:
     order = result.order
     if order is None:
         return
     if result.outcome not in {PaymentCheckOutcome.COMPLETED, PaymentCheckOutcome.FAILED}:
         return
-
-    user = await user_service.get(user_id=order.user_id)
-    language = user.language if user is not None else "en"
-    i18n = _i18n_context_for_language(
+    await notify_order_terminal(
+        bot=bot,
         i18n_middleware=i18n_middleware,
-        language=language,
+        user_service=user_service,
+        order=order,
+        redis=redis,
     )
-    amount_usd = price_usd_for_cents(order.amount_cents)
-    text = (
-        _completed_text(
-            i18n=i18n,
-            product_type=order.product_type,
-            stars_count=order.stars_count,
-            recipient=order.recipient_username,
-            recipient_user_id=order.recipient_user_id,
-            premium_months=order.premium_months,
-            amount_usd=amount_usd,
-            tx_hash=order.fragment_tx_hash,
-        )
-        if result.outcome == PaymentCheckOutcome.COMPLETED
-        else _failed_text(
-            i18n=i18n,
-            product_type=order.product_type,
-            amount_usd=amount_usd,
-        )
-    )
-    if order.checkout_message_id is not None:
-        with contextlib.suppress(Exception):
-            await bot.delete_message(
-                chat_id=order.user_id,
-                message_id=order.checkout_message_id,
-            )
-    with contextlib.suppress(Exception):
-        await bot.send_rich_message(
-            chat_id=order.user_id,
-            rich_message=InputRichMessage(html=text),
-            reply_markup=InlineKeyboardMarkup(
-                inline_keyboard=[
-                    [
-                        InlineKeyboardButton(
-                            text=_close_notice_button_text(i18n=i18n, language=language),
-                            callback_data=_CLOSE_RESULT_NOTICE_CALLBACK,
-                        ),
-                    ],
-                ],
-            ),
-        )
 
 
 async def _stars_orders_loop(
@@ -233,6 +132,7 @@ async def _stars_orders_loop(
                     i18n_middleware=i18n_middleware,
                     user_service=user_service,
                     concurrency=postprocess_concurrency,
+                    redis=stars_order_service.redis,
                 )
         except asyncio.CancelledError:
             raise
@@ -273,6 +173,7 @@ async def _ton_payments_fast_loop(
                     i18n_middleware=i18n_middleware,
                     user_service=user_service,
                     concurrency=postprocess_concurrency,
+                    redis=stars_order_service.redis,
                 )
         except asyncio.CancelledError:
             raise
@@ -289,6 +190,7 @@ async def _postprocess_poll_results(
     i18n_middleware: I18nMiddleware,
     user_service: UserService,
     concurrency: int,
+    redis: Any | None = None,
 ) -> None:
     semaphore = asyncio.Semaphore(max(1, concurrency))
 
@@ -300,6 +202,7 @@ async def _postprocess_poll_results(
                     i18n_middleware=i18n_middleware,
                     user_service=user_service,
                     result=result,
+                    redis=redis,
                 )
             except Exception:
                 order_id = result.order.id if result.order is not None else "-"
