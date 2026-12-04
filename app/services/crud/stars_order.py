@@ -181,6 +181,7 @@ from app.services.crypto_pay import CryptoPayService
 from app.services.fragment_stars import FragmentStarsService
 from app.services.heleket_pay import HeleketPayService
 from app.services.lzt_pay import LZTPayService
+from app.services.monobank_pay import MonobankPayService
 from app.services.platega_pay import PlategaPayService
 from app.services.postgres import SQLSessionContext
 from app.services.ton_pay import TonPayService
@@ -258,6 +259,7 @@ class StarsOrderService(CrudService):
         heleket_pay_service: HeleketPayService,
         lzt_pay_service: LZTPayService,
         platega_pay_service: PlategaPayService,
+        monobank_pay_service: MonobankPayService,
         ton_pay_service: TonPayService,
         xrocket_pay_service: XRocketPayService,
         fragment_stars_service: FragmentStarsService,
@@ -267,6 +269,7 @@ class StarsOrderService(CrudService):
         self.heleket_pay_service = heleket_pay_service
         self.lzt_pay_service = lzt_pay_service
         self.platega_pay_service = platega_pay_service
+        self.monobank_pay_service = monobank_pay_service
         self.ton_pay_service = ton_pay_service
         self.xrocket_pay_service = xrocket_pay_service
         self.fragment_stars_service = fragment_stars_service
@@ -804,6 +807,16 @@ class StarsOrderService(CrudService):
             transaction_id=transaction_id,
             payment_payload=payment_payload,
             webhook_status=webhook_status,
+        )
+
+    async def process_monobank_webhook_event(
+        self,
+        *,
+        comment: str | None = None,
+    ) -> Optional[StarsOrderDto]:
+        return await webhook_dispatch_support.process_monobank_webhook_event(
+            service=self,
+            comment=comment,
         )
 
     async def process_heleket_webhook_invoice(

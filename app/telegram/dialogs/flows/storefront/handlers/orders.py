@@ -198,6 +198,10 @@ pay_stars_with_platega = _bind_provider_handler(
     handler=_pay_stars_with_provider,
     provider=StarsPaymentProvider.PLATEGA_PAY,
 )
+pay_stars_with_monobank = _bind_provider_handler(
+    handler=_pay_stars_with_provider,
+    provider=StarsPaymentProvider.MONOBANK_PAY,
+)
 pay_stars_with_xrocket = _bind_provider_handler(
     handler=_pay_stars_with_provider,
     provider=StarsPaymentProvider.XROCKET_PAY,
@@ -227,6 +231,10 @@ pay_premium_with_platega = _bind_provider_handler(
     handler=_pay_premium_with_provider,
     provider=StarsPaymentProvider.PLATEGA_PAY,
 )
+pay_premium_with_monobank = _bind_provider_handler(
+    handler=_pay_premium_with_provider,
+    provider=StarsPaymentProvider.MONOBANK_PAY,
+)
 pay_premium_with_xrocket = _bind_provider_handler(
     handler=_pay_premium_with_provider,
     provider=StarsPaymentProvider.XROCKET_PAY,
@@ -252,6 +260,10 @@ pay_topup_with_platega = _bind_provider_handler(
     handler=_pay_topup_with_provider,
     provider=StarsPaymentProvider.PLATEGA_PAY,
 )
+pay_topup_with_monobank = _bind_provider_handler(
+    handler=_pay_topup_with_provider,
+    provider=StarsPaymentProvider.MONOBANK_PAY,
+)
 pay_topup_with_xrocket = _bind_provider_handler(
     handler=_pay_topup_with_provider,
     provider=StarsPaymentProvider.XROCKET_PAY,
@@ -269,6 +281,7 @@ __all__ = [
     "pay_premium_with_heleket",
     "pay_premium_with_lzt",
     "pay_premium_with_platega",
+    "pay_premium_with_monobank",
     "pay_premium_with_xrocket",
     "pay_stars_with_balance",
     "pay_stars_with_crypto",
@@ -276,11 +289,13 @@ __all__ = [
     "pay_stars_with_heleket",
     "pay_stars_with_lzt",
     "pay_stars_with_platega",
+    "pay_stars_with_monobank",
     "pay_stars_with_xrocket",
     "pay_topup_with_crypto",
     "pay_topup_with_ton",
     "pay_topup_with_heleket",
     "pay_topup_with_lzt",
     "pay_topup_with_platega",
+    "pay_topup_with_monobank",
     "pay_topup_with_xrocket",
 ]

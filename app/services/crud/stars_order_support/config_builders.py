@@ -33,6 +33,10 @@ def build_payment_fee_percents(
             config.platega_pay.fee_percent,
             default="0",
         ),
+        StarsPaymentProvider.MONOBANK_PAY: parse_percent(
+            config.monobank_pay.fee_percent,
+            default="0",
+        ),
         StarsPaymentProvider.XROCKET_PAY: parse_percent(
             config.xrocket_pay.fee_percent,
             default="0",
@@ -65,6 +69,10 @@ def build_payout_fee_percents(
         ),
         StarsPaymentProvider.PLATEGA_PAY: parse_percent(
             config.platega_pay.payout_fee_percent,
+            default="0",
+        ),
+        StarsPaymentProvider.MONOBANK_PAY: parse_percent(
+            config.monobank_pay.payout_fee_percent,
             default="0",
         ),
         StarsPaymentProvider.XROCKET_PAY: parse_percent(
@@ -101,6 +109,10 @@ def build_payout_fixed_cents(
             config.platega_pay.payout_fixed_usd,
             default="0",
         ),
+        StarsPaymentProvider.MONOBANK_PAY: parse_money_cents(
+            config.monobank_pay.payout_fixed_usd,
+            default="0",
+        ),
         StarsPaymentProvider.XROCKET_PAY: parse_money_cents(
             config.xrocket_pay.payout_fixed_usd,
             default="0",
@@ -133,6 +145,10 @@ def build_min_payment_amount_cents(
         ),
         StarsPaymentProvider.PLATEGA_PAY: parse_money_cents(
             config.platega_pay.min_payment_usd or config.platega_pay.min_topup_usd,
+            default="1",
+        ),
+        StarsPaymentProvider.MONOBANK_PAY: parse_money_cents(
+            config.monobank_pay.min_payment_usd or config.monobank_pay.min_topup_usd,
             default="1",
         ),
         StarsPaymentProvider.XROCKET_PAY: parse_money_cents(

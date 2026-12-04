@@ -26,6 +26,7 @@ EXTERNAL_PAYMENT_PROVIDERS: tuple[StarsPaymentProvider, ...] = (
     StarsPaymentProvider.LZT_PAY,
     StarsPaymentProvider.HELEKET_PAY,
     StarsPaymentProvider.PLATEGA_PAY,
+    StarsPaymentProvider.MONOBANK_PAY,
     StarsPaymentProvider.XROCKET_PAY,
 )
 

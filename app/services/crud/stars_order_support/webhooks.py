@@ -248,6 +248,59 @@ async def process_heleket_webhook_invoice(
     return await _try_fulfill_after_paid(service=service, order=transitioned or dto)
 
 
+async def process_monobank_webhook_event(
+    *,
+    service: StarsOrderService,
+    comment: str | None = None,
+) -> StarsOrderDto | None:
+    code = service.monobank_pay_service.extract_code(comment)
+    if code is None:
+        return None
+
+    order: StarsOrder | None = None
+    async with SQLSessionContext(session_pool=service.session_pool) as (repository, _uow):
+        order = await repository.stars_orders.get_by_provider_payload(
+            provider=StarsPaymentProvider.MONOBANK_PAY,
+            payment_payload=code,
+        )
+    if order is None:
+        return None
+
+    dto = order.dto()
+    if dto.status in {
+        StarsOrderStatus.COMPLETED,
+        StarsOrderStatus.FAILED,
+        StarsOrderStatus.CANCELED,
+    }:
+        return dto
+
+    # The webhook only locates the order by its comment code. Confirmation uses
+    # the statement API and the amount stored at creation time, so a forged
+    # callback cannot mark an order as paid.
+    is_paid, verified_status = await service._is_order_paid(order=dto)
+    dto = (
+        await service._update_order(
+            order_id=dto.id,
+            provider_status=verified_status,
+        )
+        or dto
+    )
+    if not is_paid:
+        return dto
+
+    transitioned = await service._transition_order_status(
+        order_id=dto.id,
+        from_statuses=[
+            StarsOrderStatus.PENDING_PAYMENT,
+            StarsOrderStatus.CREATING_PAYMENT,
+        ],
+        to_status=StarsOrderStatus.PAYMENT_CONFIRMED,
+        provider_status=verified_status,
+        paid_at=datetime_now(),
+    )
+    return await _try_fulfill_after_paid(service=service, order=transitioned or dto)
+
+
 async def process_xrocket_webhook_invoice(
     *,
     service: StarsOrderService,

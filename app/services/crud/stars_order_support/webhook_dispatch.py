@@ -20,6 +20,9 @@ from .webhooks import (
     process_lzt_webhook_invoice as process_lzt_order_invoice,
 )
 from .webhooks import (
+    process_monobank_webhook_event as process_monobank_order_event,
+)
+from .webhooks import (
     process_platega_webhook_payment as process_platega_order_payment,
 )
 from .webhooks import (
@@ -182,6 +185,24 @@ async def process_heleket_webhook_invoice(
         provider_status=webhook_status,
         payment_payload=invoice_uuid,
         provider_reference=order_id,
+    )
+
+
+async def process_monobank_webhook_event(
+    *,
+    service: StarsOrderService,
+    comment: str | None = None,
+) -> StarsOrderDto | None:
+    order = await process_monobank_order_event(service=service, comment=comment)
+    if order is not None and not _is_legacy_topup_order(order):
+        return order
+    code = service.monobank_pay_service.extract_code(comment)
+    if code is None:
+        return None
+    return await _process_topup_fallback(
+        service=service,
+        providers=[StarsPaymentProvider.MONOBANK_PAY],
+        payment_payload=code,
     )
 
 

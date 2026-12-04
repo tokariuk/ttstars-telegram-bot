@@ -10,6 +10,7 @@ SUPPORTED_PAYMENT_PROVIDERS: tuple[StarsPaymentProvider, ...] = (
     StarsPaymentProvider.HELEKET_PAY,
     StarsPaymentProvider.LZT_PAY,
     StarsPaymentProvider.PLATEGA_PAY,
+    StarsPaymentProvider.MONOBANK_PAY,
     StarsPaymentProvider.BALANCE,
 )
 
@@ -28,6 +29,7 @@ _PROVIDER_TITLES: dict[StarsPaymentProvider, str] = {
     StarsPaymentProvider.HELEKET_PAY: "Heleket",
     StarsPaymentProvider.LZT_PAY: "LZT Pay",
     StarsPaymentProvider.PLATEGA_PAY: "Platega",
+    StarsPaymentProvider.MONOBANK_PAY: "Monobank",
     StarsPaymentProvider.BALANCE: "Balance",
 }
 

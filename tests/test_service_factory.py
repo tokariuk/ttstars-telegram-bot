@@ -39,6 +39,20 @@ def _config() -> Any:
             fail_url="https://example.test/fail",
             usd_to_currency_rate="90",
         ),
+        monobank_pay=SimpleNamespace(
+            token=SecretStr("monobank-token"),
+            jar_send_id="jar-id",
+            base_url="https://api.monobank.test/",
+            send_base_url="https://send.monobank.test/jar",
+            statement_account=None,
+            usd_to_uah_rate="41.5",
+            rate_markup_percent="3",
+            rate_cache_ttl_seconds=900,
+            statement_window_seconds=86_400,
+            statement_min_interval_seconds=60,
+            amount_tolerance_percent="2",
+            round_amount_to_whole=True,
+        ),
         heleket_pay=SimpleNamespace(
             merchant_id="heleket-id",
             api_key=SecretStr("heleket-key"),
@@ -94,6 +108,7 @@ def _config() -> Any:
         "crypto_pay",
         "lzt_pay",
         "platega_pay",
+        "monobank_pay",
         "heleket_pay",
         "xrocket_pay",
         "ton_pay",
@@ -119,6 +134,7 @@ class PaymentServiceFactoryTests(unittest.TestCase):
                 "heleket_pay_service",
                 "lzt_pay_service",
                 "platega_pay_service",
+                "monobank_pay_service",
                 "ton_pay_service",
                 "xrocket_pay_service",
             },
@@ -126,6 +142,7 @@ class PaymentServiceFactoryTests(unittest.TestCase):
         self.assertEqual(services["lzt_pay_service"].success_url, "https://example.test")
         self.assertEqual(services["crypto_pay_service"].asset, "USDT")
         self.assertEqual(services["xrocket_pay_service"].currency, "USDT")
+        self.assertEqual(services["monobank_pay_service"].jar_send_id, "jar-id")
 
 
 class ApplicationServiceFactoryTests(unittest.TestCase):

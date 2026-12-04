@@ -26,6 +26,8 @@ def is_provider_configured(*, service: StarsOrderService, provider: StarsPayment
         return service.heleket_pay_service.configured
     if provider == StarsPaymentProvider.PLATEGA_PAY:
         return service.platega_pay_service.configured
+    if provider == StarsPaymentProvider.MONOBANK_PAY:
+        return service.monobank_pay_service.configured
     if provider == StarsPaymentProvider.XROCKET_PAY:
         return service.xrocket_pay_service.configured
     if provider == StarsPaymentProvider.BALANCE:
@@ -44,6 +46,8 @@ def provider_currency(*, service: StarsOrderService, provider: StarsPaymentProvi
         return service.heleket_pay_service.currency
     if provider == StarsPaymentProvider.PLATEGA_PAY:
         return service.platega_pay_service.currency
+    if provider == StarsPaymentProvider.MONOBANK_PAY:
+        return "UAH"
     if provider == StarsPaymentProvider.XROCKET_PAY:
         return service.xrocket_pay_service.currency
     return "USD"

@@ -103,6 +103,18 @@ async def create_and_attach_invoice(
             checkout_url=platega_invoice.pay_url,
             provider_status=platega_invoice.status,
         )
+    if provider == StarsPaymentProvider.MONOBANK_PAY:
+        monobank_invoice = await service.monobank_pay_service.create_invoice(
+            amount_usd=checkout_amount_usd,
+        )
+        return await service._update_order(
+            order_id=order.id,
+            status=StarsOrderStatus.PENDING_PAYMENT,
+            payment_payload=monobank_invoice.code,
+            provider_amount_minor=monobank_invoice.amount_minor,
+            checkout_url=monobank_invoice.pay_url,
+            provider_status=monobank_invoice.status,
+        )
     if provider == StarsPaymentProvider.XROCKET_PAY:
         payment_payload = f"stars-order-{order.id}"
         xrocket_invoice = await service.xrocket_pay_service.create_invoice(

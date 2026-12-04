@@ -6,7 +6,7 @@ messages-order_checkout_message_stars =
     <tr><td>Кількість</td><td><code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji></td></tr>
     <tr><td>Сума замовлення</td><td><code>{ $amount } USD</code></td></tr>
     <tr><td>Комісія</td><td><code>{ $fee_text }</code></td></tr>
-    <tr><th>До оплати</th><td><mark>{ $pay_amount } USD</mark></td></tr>
+    <tr><th>До оплати</th><td><mark>{ $pay_amount } { $currency }</mark></td></tr>
     </table>
 
 messages-order_checkout_message_premium =
@@ -17,7 +17,7 @@ messages-order_checkout_message_premium =
     <tr><td>Пакет</td><td><code>{ $months }</code> міс.</td></tr>
     <tr><td>Сума замовлення</td><td><code>{ $amount } USD</code></td></tr>
     <tr><td>Комісія</td><td><code>{ $fee_text }</code></td></tr>
-    <tr><th>До оплати</th><td><mark>{ $pay_amount } USD</mark></td></tr>
+    <tr><th>До оплати</th><td><mark>{ $pay_amount } { $currency }</mark></td></tr>
     </table>
 
 messages-order_checkout_message_topup =
@@ -26,7 +26,7 @@ messages-order_checkout_message_topup =
     <table bordered compact>
     <tr><td>До зарахування</td><td><code>{ $amount } USD</code></td></tr>
     <tr><td>Комісія</td><td><code>{ $fee_text }</code></td></tr>
-    <tr><th>До оплати</th><td><mark>{ $pay_amount } USD</mark></td></tr>
+    <tr><th>До оплати</th><td><mark>{ $pay_amount } { $currency }</mark></td></tr>
     </table>
 
 messages-order_checkout_send_failed =

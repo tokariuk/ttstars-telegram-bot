@@ -7,6 +7,7 @@ from app.models.config.env import (
     FragmentConfig,
     HeleketPayConfig,
     LZTPayConfig,
+    MonobankPayConfig,
     PaymentsConfig,
     PlategaPayConfig,
     PostgresConfig,
@@ -26,6 +27,7 @@ def create_app_config() -> AppConfig:
         crypto_pay=CryptoPayConfig(),  # pyright: ignore[reportCallIssue]
         lzt_pay=LZTPayConfig(),  # pyright: ignore[reportCallIssue]
         platega_pay=PlategaPayConfig(),  # pyright: ignore[reportCallIssue]
+        monobank_pay=MonobankPayConfig(),  # pyright: ignore[reportCallIssue]
         heleket_pay=HeleketPayConfig(),  # pyright: ignore[reportCallIssue]
         xrocket_pay=XRocketPayConfig(),  # pyright: ignore[reportCallIssue]
         ton_pay=TonPayConfig(),  # pyright: ignore[reportCallIssue]

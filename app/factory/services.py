@@ -17,6 +17,7 @@ from app.services.crypto_pay import CryptoPayService
 from app.services.fragment_stars import FragmentStarsService
 from app.services.heleket_pay import HeleketPayService
 from app.services.lzt_pay import LZTPayService
+from app.services.monobank_pay import MonobankPayService
 from app.services.platega_pay import PlategaPayService
 from app.services.promo_codes import PromoCodeService
 from app.services.redis import RedisRepository
@@ -30,6 +31,7 @@ class Services(TypedDict):
     fragment_stars_service: FragmentStarsService
     heleket_pay_service: HeleketPayService
     lzt_pay_service: LZTPayService
+    monobank_pay_service: MonobankPayService
     platega_pay_service: PlategaPayService
     promo_code_service: PromoCodeService
     redis_repository: RedisRepository
@@ -45,6 +47,7 @@ class PaymentServices(TypedDict):
     fragment_stars_service: FragmentStarsService
     heleket_pay_service: HeleketPayService
     lzt_pay_service: LZTPayService
+    monobank_pay_service: MonobankPayService
     platega_pay_service: PlategaPayService
     ton_pay_service: TonPayService
     xrocket_pay_service: XRocketPayService
@@ -100,6 +103,20 @@ def _create_payment_services(config: AppConfig) -> PaymentServices:
         fail_url=config.platega_pay.fail_url,
         usd_to_currency_rate=config.platega_pay.usd_to_currency_rate,
     )
+    monobank_pay_service = MonobankPayService(
+        token=_secret_value(config.monobank_pay.token),
+        jar_send_id=config.monobank_pay.jar_send_id,
+        base_url=config.monobank_pay.base_url,
+        send_base_url=config.monobank_pay.send_base_url,
+        statement_account=config.monobank_pay.statement_account,
+        usd_to_uah_rate=config.monobank_pay.usd_to_uah_rate,
+        rate_markup_percent=config.monobank_pay.rate_markup_percent,
+        rate_cache_ttl_seconds=config.monobank_pay.rate_cache_ttl_seconds,
+        statement_window_seconds=config.monobank_pay.statement_window_seconds,
+        statement_min_interval_seconds=config.monobank_pay.statement_min_interval_seconds,
+        amount_tolerance_percent=config.monobank_pay.amount_tolerance_percent,
+        round_amount_to_whole=config.monobank_pay.round_amount_to_whole,
+    )
     heleket_pay_service = HeleketPayService(
         merchant_id=config.heleket_pay.merchant_id,
         api_key=_secret_value(config.heleket_pay.api_key),
@@ -144,6 +161,7 @@ def _create_payment_services(config: AppConfig) -> PaymentServices:
         fragment_stars_service=fragment_stars_service,
         heleket_pay_service=heleket_pay_service,
         lzt_pay_service=lzt_pay_service,
+        monobank_pay_service=monobank_pay_service,
         platega_pay_service=platega_pay_service,
         ton_pay_service=ton_pay_service,
         xrocket_pay_service=xrocket_pay_service,
@@ -176,6 +194,7 @@ def _create_application_services(
         crypto_pay_service=payment_services["crypto_pay_service"],
         heleket_pay_service=payment_services["heleket_pay_service"],
         lzt_pay_service=payment_services["lzt_pay_service"],
+        monobank_pay_service=payment_services["monobank_pay_service"],
         platega_pay_service=payment_services["platega_pay_service"],
         ton_pay_service=payment_services["ton_pay_service"],
         xrocket_pay_service=payment_services["xrocket_pay_service"],
@@ -211,6 +230,7 @@ def create_services(
         fragment_stars_service=payment_services["fragment_stars_service"],
         heleket_pay_service=payment_services["heleket_pay_service"],
         lzt_pay_service=payment_services["lzt_pay_service"],
+        monobank_pay_service=payment_services["monobank_pay_service"],
         platega_pay_service=payment_services["platega_pay_service"],
         promo_code_service=application_services["promo_code_service"],
         redis_repository=application_services["redis_repository"],

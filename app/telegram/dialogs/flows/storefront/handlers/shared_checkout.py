@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from aiogram.enums.button_style import ButtonStyle
@@ -11,7 +12,7 @@ from aiogram.types import (
 )
 from aiogram_dialog import DialogManager
 
-from app.enums.stars_order import StarsOrderProductType
+from app.enums.stars_order import StarsOrderProductType, StarsPaymentProvider
 from app.models.dto.stars_order import StarsOrderDto
 from app.services.crud.stars_order import CheckoutPricing
 from app.stars import price_usd_for_cents
@@ -23,6 +24,21 @@ from app.telegram.keyboards.callback_data.order import CDOrderCheckoutCancel
 from .shared_services import stars_order_service
 
 
+def _format_uah_amount(amount_minor: int) -> str:
+    amount = (Decimal(amount_minor) / Decimal("100")).quantize(Decimal("0.01"))
+    return f"{amount:,.2f}".replace(",", " ")
+
+
+def _checkout_payment_amount(
+    *,
+    order: StarsOrderDto,
+    pricing: CheckoutPricing,
+) -> tuple[str, str]:
+    if order.payment_provider == StarsPaymentProvider.MONOBANK_PAY and order.provider_amount_minor:
+        return _format_uah_amount(int(order.provider_amount_minor)), "UAH"
+    return price_usd_for_cents(pricing.customer_total_cents), "USD"
+
+
 def order_checkout_message_text(
     *,
     i18n: Any,
@@ -31,34 +47,39 @@ def order_checkout_message_text(
     fee_text: str,
 ) -> str:
     amount = price_usd_for_cents(order.amount_cents)
-    total_with_fee = price_usd_for_cents(pricing.customer_total_cents)
+    pay_amount, currency = _checkout_payment_amount(order=order, pricing=pricing)
     if order.product_type == StarsOrderProductType.TOPUP:
-        return str(
+        text = str(
             i18n.messages.order_checkout_message_topup(
                 amount=amount,
                 fee_text=fee_text,
-                pay_amount=total_with_fee,
+                pay_amount=pay_amount,
+                currency=currency,
             )
         )
-    if order.product_type == StarsOrderProductType.PREMIUM:
-        return str(
+    elif order.product_type == StarsOrderProductType.PREMIUM:
+        text = str(
             i18n.messages.order_checkout_message_premium(
                 months=order.premium_months or 0,
                 recipient=escape_text(order.recipient_username),
                 amount=amount,
                 fee_text=fee_text,
-                pay_amount=total_with_fee,
+                pay_amount=pay_amount,
+                currency=currency,
             )
         )
-    return str(
-        i18n.messages.order_checkout_message_stars(
-            stars=order.stars_count,
-            recipient=escape_text(order.recipient_username),
-            amount=amount,
-            fee_text=fee_text,
-            pay_amount=total_with_fee,
+    else:
+        text = str(
+            i18n.messages.order_checkout_message_stars(
+                stars=order.stars_count,
+                recipient=escape_text(order.recipient_username),
+                amount=amount,
+                fee_text=fee_text,
+                pay_amount=pay_amount,
+                currency=currency,
+            )
         )
-    )
+    return text
 
 
 async def send_checkout_message(

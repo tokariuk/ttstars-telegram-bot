@@ -7,6 +7,7 @@ class StarsPaymentProvider(StrEnum):
     CRYPTO_BOT = "crypto_bot"
     TON_PAY = "ton_pay"
     PLATEGA_PAY = "platega_pay"
+    MONOBANK_PAY = "monobank_pay"
     XROCKET_PAY = "xrocket_pay"
     LZT_PAY = "lzt_pay"
     # Historical DB values only. New payments cannot use these providers.

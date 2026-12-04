@@ -6,7 +6,7 @@ messages-order_checkout_message_stars =
     <tr><td>Stars</td><td><code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji></td></tr>
     <tr><td>Order sum</td><td><code>{ $amount } USD</code></td></tr>
     <tr><td>Fee</td><td><code>{ $fee_text }</code></td></tr>
-    <tr><th>To pay</th><td><mark>{ $pay_amount } USD</mark></td></tr>
+    <tr><th>To pay</th><td><mark>{ $pay_amount } { $currency }</mark></td></tr>
     </table>
 
 messages-order_checkout_message_premium =
@@ -17,7 +17,7 @@ messages-order_checkout_message_premium =
     <tr><td>Plan</td><td><code>{ $months }</code> months</td></tr>
     <tr><td>Order sum</td><td><code>{ $amount } USD</code></td></tr>
     <tr><td>Fee</td><td><code>{ $fee_text }</code></td></tr>
-    <tr><th>To pay</th><td><mark>{ $pay_amount } USD</mark></td></tr>
+    <tr><th>To pay</th><td><mark>{ $pay_amount } { $currency }</mark></td></tr>
     </table>
 
 messages-order_checkout_message_topup =
@@ -26,7 +26,7 @@ messages-order_checkout_message_topup =
     <table bordered compact>
     <tr><td>To be credited</td><td><code>{ $amount } USD</code></td></tr>
     <tr><td>Fee</td><td><code>{ $fee_text }</code></td></tr>
-    <tr><th>To pay</th><td><mark>{ $pay_amount } USD</mark></td></tr>
+    <tr><th>To pay</th><td><mark>{ $pay_amount } { $currency }</mark></td></tr>
     </table>
 
 messages-order_checkout_send_failed =

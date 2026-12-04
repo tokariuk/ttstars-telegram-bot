@@ -273,6 +273,7 @@ def provider_label(i18n: Any, provider: StarsPaymentProvider) -> str:
         StarsPaymentProvider.LZT_PAY: i18n.messages.provider_lzt,
         StarsPaymentProvider.HELEKET_PAY: i18n.messages.provider_heleket,
         StarsPaymentProvider.PLATEGA_PAY: i18n.messages.provider_platega,
+        StarsPaymentProvider.MONOBANK_PAY: i18n.messages.provider_monobank,
         StarsPaymentProvider.XROCKET_PAY: i18n.messages.provider_xrocket,
         StarsPaymentProvider.BALANCE: i18n.messages.provider_balance,
     }
@@ -292,6 +293,13 @@ def platega_pay_configured(dialog_manager: DialogManager) -> bool:
     if not isinstance(service_raw, StarsOrderService):
         return False
     return service_raw.platega_pay_service.configured
+
+
+def monobank_pay_configured(dialog_manager: DialogManager) -> bool:
+    service_raw = dialog_manager.middleware_data.get("stars_order_service")
+    if not isinstance(service_raw, StarsOrderService):
+        return False
+    return service_raw.monobank_pay_service.configured
 
 
 def ton_pay_configured(dialog_manager: DialogManager) -> bool:
@@ -417,6 +425,7 @@ __all__ = [
     "get_user",
     "heleket_pay_configured",
     "lzt_pay_configured",
+    "monobank_pay_configured",
     "payment_button_text",
     "provider_fee_percent_text",
     "provider_meets_min_payment_amount",

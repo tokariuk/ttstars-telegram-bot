@@ -4,6 +4,8 @@ messages-provider_ton = <tg-emoji emoji-id="5208762832794985756">⭐</tg-emoji> 
 
 messages-provider_platega = <tg-emoji emoji-id="5413448965393784161">⭐</tg-emoji> SBP (Platega)
 
+messages-provider_monobank = <tg-emoji emoji-id="5382321499153670056">💳</tg-emoji> Card (Monobank)
+
 messages-provider_lzt = <tg-emoji emoji-id="5413626751270041131">⭐</tg-emoji> LZT
 
 messages-provider_heleket = <tg-emoji emoji-id="5447299883281191872">⭐</tg-emoji> Heleket (crypto)

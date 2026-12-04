@@ -6,7 +6,7 @@
 Telegram bot and Mini App API for selling Telegram Stars:
 - products: `stars`, `premium`, balance top-ups (`topup`)
 - resale: users can sell Stars back and receive the payout on their balance
-- payment methods: `CryptoBot`, `TON Pay`, `Platega`, `xRocket Pay`, `LZT Market`, `Heleket`
+- payment methods: `CryptoBot`, `TON Pay`, `Platega`, `Monobank` (UAH card transfer), `xRocket Pay`, `LZT Market`, `Heleket`
 - delivery: automated purchase via Fragment wallet flow (`bohd4nx/FragmentAPI` approach)
 - balance: user balance with pay-from-balance flow and auto-refund on delivery failure
 - growth: 3-level referral payouts, promo codes, gift checks (claim code + optional password)
@@ -74,6 +74,7 @@ Runs `ruff format`, `ruff check --fix`, `mypy` and `pyright` over the project.
 | CryptoBot | `CRYPTO_PAY_*` | `/crypto-pay/webhook` |
 | TON Pay | `TON_PAY_*` | `/ton-pay/webhook` |
 | Platega | `PLATEGA_PAY_*` | `/platega-pay/webhook` |
+| Monobank | `MONOBANK_PAY_*` | `/monobank-pay/webhook` |
 | xRocket Pay | `XROCKET_PAY_*` | `/xrocket-pay/webhook` |
 | LZT Market | `LZT_PAY_*` | `/lzt-pay/webhook` |
 | Heleket | `HELEKET_PAY_*` | `/heleket-pay/webhook` |
@@ -89,6 +90,16 @@ Runs `ruff format`, `ruff check --fix`, `mypy` and `pyright` over the project.
 - For Platega set:
   - `PLATEGA_PAY_MERCHANT_ID`, `PLATEGA_PAY_SECRET_KEY`
   - `PLATEGA_PAY_METHOD` and `PLATEGA_PAY_USD_TO_CURRENCY_RATE` for the payment method you accept
+- For Monobank set:
+  - `MONOBANK_PAY_TOKEN` (personal API token from https://api.monobank.ua/)
+  - `MONOBANK_PAY_JAR_SEND_ID` (the jar id from `https://send.monobank.ua/jar/<id>`)
+  - `MONOBANK_PAY_RATE_MARKUP_PERCENT` for your USD/UAH margin (or a fixed
+    `MONOBANK_PAY_USD_TO_UAH_RATE`)
+  - `MONOBANK_PAY_WEBHOOK_PATH` with a random suffix, then set the same URL as the
+    personal webhook: `POST /personal/webhook` with `{"webHookUrl": "<SERVER_URL><path>"}`
+  - This method accepts **Ukrainian bank cards only**; the buyer pays a P2P transfer
+    with a prefilled amount and comment code. Keep a single app process: the personal
+    API allows about one statement request per 60 seconds.
 - Configure fee settings to keep net income positive:
   - `*_FEE_PERCENT` (gateway fee)
   - `*_PAYOUT_FEE_PERCENT` and `*_PAYOUT_FIXED_USD` (withdrawal fee)

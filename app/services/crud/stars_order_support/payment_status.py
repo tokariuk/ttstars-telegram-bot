@@ -52,6 +52,18 @@ async def is_order_paid(  # noqa: C901
             transaction_id=order.provider_reference,
         )
         return platega_status.is_paid, platega_status.status
+    if order.payment_provider == StarsPaymentProvider.MONOBANK_PAY:
+        code = order.payment_payload
+        if not isinstance(code, str) or not code.strip():
+            return False, "code_missing"
+        expected_amount_minor = int(order.provider_amount_minor or 0)
+        if expected_amount_minor <= 0:
+            return False, "amount_missing"
+        monobank_status = await service.monobank_pay_service.get_transfer_status(
+            code=code,
+            expected_amount_minor=expected_amount_minor,
+        )
+        return monobank_status.is_paid, monobank_status.status
     if order.payment_provider == StarsPaymentProvider.XROCKET_PAY:
         xrocket_status = await service.xrocket_pay_service.get_invoice_status(
             payment_payload=order.payment_payload,

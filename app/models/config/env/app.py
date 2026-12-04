@@ -5,6 +5,7 @@ from .crypto_pay import CryptoPayConfig
 from .fragment import FragmentConfig
 from .heleket_pay import HeleketPayConfig
 from .lzt_pay import LZTPayConfig
+from .monobank_pay import MonobankPayConfig
 from .payments import PaymentsConfig
 from .platega_pay import PlategaPayConfig
 from .postgres import PostgresConfig
@@ -21,6 +22,7 @@ class AppConfig(BaseModel):
     crypto_pay: CryptoPayConfig
     lzt_pay: LZTPayConfig
     platega_pay: PlategaPayConfig
+    monobank_pay: MonobankPayConfig
     heleket_pay: HeleketPayConfig
     xrocket_pay: XRocketPayConfig
     ton_pay: TonPayConfig

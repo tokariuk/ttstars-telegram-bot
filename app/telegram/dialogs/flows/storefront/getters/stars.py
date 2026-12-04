@@ -21,6 +21,7 @@ from .common import (
     get_i18n,
     heleket_pay_configured,
     lzt_pay_configured,
+    monobank_pay_configured,
     payment_button_text,
     platega_pay_configured,
     price_usd_for_cents,
@@ -94,6 +95,7 @@ async def stars_payment_getter(dialog_manager: DialogManager, **_: Any) -> dict[
     can_pay_crypto = can_pay_base
     can_pay_ton = bool(can_pay_base and ton_pay_configured(dialog_manager))
     can_pay_platega = bool(can_pay_base and platega_pay_configured(dialog_manager))
+    can_pay_monobank = bool(can_pay_base and monobank_pay_configured(dialog_manager))
     can_pay_lzt = bool(can_pay_base and lzt_pay_configured(dialog_manager))
     can_pay_heleket = bool(can_pay_base and heleket_pay_configured(dialog_manager))
     can_pay_xrocket = bool(can_pay_base and xrocket_pay_configured(dialog_manager))
@@ -111,6 +113,14 @@ async def stars_payment_getter(dialog_manager: DialogManager, **_: Any) -> dict[
         and provider_meets_min_payment_amount(
             dialog_manager,
             provider=StarsPaymentProvider.PLATEGA_PAY,
+            amount_cents=pack.price_cents,
+        )
+    )
+    can_pay_monobank_min_ok = bool(
+        can_pay_monobank
+        and provider_meets_min_payment_amount(
+            dialog_manager,
+            provider=StarsPaymentProvider.MONOBANK_PAY,
             amount_cents=pack.price_cents,
         )
     )
@@ -163,6 +173,12 @@ async def stars_payment_getter(dialog_manager: DialogManager, **_: Any) -> dict[
             base_text=str(i18n.buttons.pay_platega()),
             net_amount_cents=pack.price_cents,
         ),
+        "pay_monobank_text": payment_button_text(
+            dialog_manager,
+            provider=StarsPaymentProvider.MONOBANK_PAY,
+            base_text=str(i18n.buttons.pay_monobank()),
+            net_amount_cents=pack.price_cents,
+        ),
         "pay_ton_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.TON_PAY,
@@ -194,18 +210,21 @@ async def stars_payment_getter(dialog_manager: DialogManager, **_: Any) -> dict[
         "can_pay_crypto": can_pay_crypto,
         "can_pay_ton": can_pay_ton,
         "can_pay_platega": can_pay_platega,
+        "can_pay_monobank": can_pay_monobank,
         "can_pay_lzt": can_pay_lzt,
         "can_pay_heleket": can_pay_heleket,
         "can_pay_xrocket": can_pay_xrocket,
         "can_pay_crypto_primary": can_pay_crypto_min_ok,
         "can_pay_ton_primary": can_pay_ton_min_ok,
         "can_pay_platega_primary": can_pay_platega_min_ok,
+        "can_pay_monobank_primary": can_pay_monobank_min_ok,
         "can_pay_lzt_primary": can_pay_lzt_min_ok,
         "can_pay_heleket_primary": can_pay_heleket_min_ok,
         "can_pay_xrocket_primary": can_pay_xrocket_min_ok,
         "can_pay_crypto_danger": bool(can_pay_crypto and not can_pay_crypto_min_ok),
         "can_pay_ton_danger": bool(can_pay_ton and not can_pay_ton_min_ok),
         "can_pay_platega_danger": bool(can_pay_platega and not can_pay_platega_min_ok),
+        "can_pay_monobank_danger": bool(can_pay_monobank and not can_pay_monobank_min_ok),
         "can_pay_lzt_danger": bool(can_pay_lzt and not can_pay_lzt_min_ok),
         "can_pay_heleket_danger": bool(can_pay_heleket and not can_pay_heleket_min_ok),
         "can_pay_xrocket_danger": bool(can_pay_xrocket and not can_pay_xrocket_min_ok),

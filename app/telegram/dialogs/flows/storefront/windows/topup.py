@@ -6,6 +6,7 @@ from aiogram_dialog.widgets.style import Style
 from aiogram_dialog.widgets.text import Format
 
 from app.telegram.dialogs.common.premium_emoji import (
+    CREDIT_CARD_EMOJI_ID,
     CRYPTOBOT_PAY_EMOJI_ID,
     EDIT_2_EMOJI_ID,
     HELEKET_PAY_EMOJI_ID,
@@ -22,6 +23,7 @@ from ..handlers import (
     pay_topup_with_crypto,
     pay_topup_with_heleket,
     pay_topup_with_lzt,
+    pay_topup_with_monobank,
     pay_topup_with_platega,
     pay_topup_with_ton,
     pay_topup_with_xrocket,
@@ -39,6 +41,8 @@ from ..ids import (
     STOREFRONT_PAY_TOPUP_HELEKET_DANGER_BUTTON_ID,
     STOREFRONT_PAY_TOPUP_LZT_BUTTON_ID,
     STOREFRONT_PAY_TOPUP_LZT_DANGER_BUTTON_ID,
+    STOREFRONT_PAY_TOPUP_MONOBANK_BUTTON_ID,
+    STOREFRONT_PAY_TOPUP_MONOBANK_DANGER_BUTTON_ID,
     STOREFRONT_PAY_TOPUP_PLATEGA_BUTTON_ID,
     STOREFRONT_PAY_TOPUP_PLATEGA_DANGER_BUTTON_ID,
     STOREFRONT_PAY_TOPUP_TON_BUTTON_ID,
@@ -115,6 +119,20 @@ topup_payment_window: Window = Window(
         on_click=pay_topup_with_platega,
         when="can_pay_platega_danger",
         style=Style(emoji_id=SPB_PAY_EMOJI_ID),
+    ),
+    Button(
+        Format("{pay_monobank_text}"),
+        id=STOREFRONT_PAY_TOPUP_MONOBANK_BUTTON_ID,
+        on_click=pay_topup_with_monobank,
+        when="can_pay_monobank_primary",
+        style=Style(style=ButtonStyle.PRIMARY, emoji_id=CREDIT_CARD_EMOJI_ID),
+    ),
+    Button(
+        Format("{pay_monobank_text}"),
+        id=STOREFRONT_PAY_TOPUP_MONOBANK_DANGER_BUTTON_ID,
+        on_click=pay_topup_with_monobank,
+        when="can_pay_monobank_danger",
+        style=Style(emoji_id=CREDIT_CARD_EMOJI_ID),
     ),
     Button(
         Format("{pay_lzt_text}"),

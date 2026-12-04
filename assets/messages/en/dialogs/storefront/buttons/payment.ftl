@@ -9,6 +9,7 @@ buttons-pay_balance = Pay from balance
 buttons-pay_crypto = CryptoBot
 buttons-pay_ton = TON
 buttons-pay_platega = SBP
+buttons-pay_monobank = Card (UA)
 buttons-pay_lzt = LZT
 buttons-pay_heleket = Heleket (crypto)
 buttons-pay_xrocket = xRocket
