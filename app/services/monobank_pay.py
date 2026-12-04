@@ -223,6 +223,26 @@ class MonobankPayService:
             self._statement_fetched_at = time.monotonic()
             return transfers
 
+    async def register_webhook(self, *, webhook_url: str) -> bool:
+        """Subscribe the personal API to statement updates for this deployment."""
+
+        if not self.configured:
+            return False
+        normalized_url = webhook_url.strip()
+        if not normalized_url.startswith(("http://", "https://")):
+            logger.warning("Monobank webhook URL is invalid: %s", normalized_url)
+            return False
+        try:
+            await self._request_json(
+                "/personal/webhook",
+                method="POST",
+                json_payload={"webHookUrl": normalized_url},
+            )
+        except _MonobankApiError as error:
+            logger.warning("Monobank webhook registration failed: %s", error)
+            return False
+        return True
+
     def parse_webhook_event(self, payload: Any) -> MonobankWebhookEvent | None:
         if not isinstance(payload, dict):
             return None
@@ -352,17 +372,36 @@ class MonobankPayService:
             currency_code=currency_code,
         )
 
-    async def _request_json(self, path: str) -> Any:
+    async def _request_json(
+        self,
+        path: str,
+        *,
+        method: str = "GET",
+        json_payload: Any = None,
+    ) -> Any:
         url = f"{self.base_url}{path}"
         try:
             async with ClientSession(timeout=self.timeout) as session:
-                async with session.get(url, headers={"X-Token": self.token}) as response:
+                async with session.request(
+                    method,
+                    url,
+                    headers={"X-Token": self.token},
+                    json=json_payload if json_payload is not None else None,
+                ) as response:
                     if response.status == 429:
                         raise _MonobankRateLimitError(f"{path} returned 429")
-                    if response.status != 200:
+                    if response.status not in {200, 204}:
                         body = (await response.text())[:200]
                         raise _MonobankApiError(f"{path} returned {response.status}: {body}")
-                    return await response.json(content_type=None)
+                    if response.status == 204:
+                        return None
+                    raw = await response.read()
+                    if not raw:
+                        return None
+                    try:
+                        return json.loads(raw)
+                    except json.JSONDecodeError:
+                        return None
         except _MonobankApiError:
             raise
         except Exception as error:

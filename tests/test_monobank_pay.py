@@ -3,6 +3,7 @@ from __future__ import annotations
 import time
 import unittest
 from decimal import Decimal
+from unittest.mock import AsyncMock, patch
 
 from app.endpoints.miniapp.providers import (
     SUPPORTED_PAYMENT_PROVIDERS,
@@ -257,6 +258,36 @@ class MonobankMiniappCatalogTests(unittest.TestCase):
         self.assertIn(StarsPaymentProvider.MONOBANK_PAY, SUPPORTED_PAYMENT_PROVIDERS)
         self.assertIn(StarsPaymentProvider.MONOBANK_PAY, TOPUP_PAYMENT_PROVIDERS)
         self.assertEqual(provider_title(StarsPaymentProvider.MONOBANK_PAY), "Monobank")
+
+
+class MonobankWebhookRegistrationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_registers_webhook_url(self) -> None:
+        service = _service()
+        with patch.object(service, "_request_json", new_callable=AsyncMock) as request:
+            registered = await service.register_webhook(webhook_url="https://example.test/hook")
+
+        self.assertTrue(registered)
+        request.assert_awaited_once_with(
+            "/personal/webhook",
+            method="POST",
+            json_payload={"webHookUrl": "https://example.test/hook"},
+        )
+
+    async def test_rejects_invalid_url(self) -> None:
+        service = _service()
+        with patch.object(service, "_request_json", new_callable=AsyncMock) as request:
+            registered = await service.register_webhook(webhook_url="not-a-url")
+
+        self.assertFalse(registered)
+        request.assert_not_awaited()
+
+    async def test_unconfigured_service_skips_registration(self) -> None:
+        service = _service(token="")
+        with patch.object(service, "_request_json", new_callable=AsyncMock) as request:
+            registered = await service.register_webhook(webhook_url="https://example.test/hook")
+
+        self.assertFalse(registered)
+        request.assert_not_awaited()
 
 
 class MonobankRateTests(unittest.TestCase):

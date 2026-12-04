@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import asyncio
+import logging
+from typing import Any
+
 from aiogram import Dispatcher
 from aiogram.fsm.storage.base import DefaultKeyBuilder
 from aiogram.fsm.storage.redis import RedisStorage
@@ -13,10 +17,40 @@ from app.factory.services import create_services
 from app.factory.session_pool import create_session_pool
 from app.factory.telegram.i18n import create_i18n_middleware
 from app.models.config import AppConfig, Assets
+from app.services.monobank_pay import MonobankPayService
 from app.telegram.dialogs import register_dialogs
 from app.telegram.handlers import extra, main
 from app.telegram.middlewares import MessageHelperMiddleware, UserMiddleware
 from app.utils import mjson
+from app.utils.routes import normalize_route_path
+
+logger = logging.getLogger(__name__)
+
+
+async def register_monobank_webhook(
+    config: AppConfig,
+    monobank_pay_service: MonobankPayService,
+    **_: Any,
+) -> None:
+    """Point the Monobank personal webhook at this deployment on every startup."""
+
+    if not monobank_pay_service.configured:
+        return
+    base_url = config.server.url.strip().rstrip("/")
+    if not base_url:
+        logger.warning("Monobank webhook is not registered: SERVER_URL is empty")
+        return
+    webhook_url = f"{base_url}{normalize_route_path(config.monobank_pay.webhook_path)}"
+    try:
+        registered = await asyncio.wait_for(
+            monobank_pay_service.register_webhook(webhook_url=webhook_url),
+            timeout=15,
+        )
+    except TimeoutError:
+        logger.warning("Monobank webhook registration timed out: %s", webhook_url)
+        return
+    if registered:
+        logger.info("Monobank webhook registered: %s", webhook_url)
 
 
 def create_dispatcher(config: AppConfig) -> Dispatcher:
@@ -51,6 +85,7 @@ def create_dispatcher(config: AppConfig) -> Dispatcher:
     dispatcher.startup.register(
         dispatcher.workflow_data["promo_code_service"].migrate_legacy_redis_data
     )
+    dispatcher.startup.register(register_monobank_webhook)
     register_dialogs(dispatcher=dispatcher)
     dispatcher.update.outer_middleware(UserMiddleware())
     i18n_middleware.setup(dispatcher=dispatcher)
