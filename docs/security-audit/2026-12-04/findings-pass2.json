@@ -1,0 +1,320 @@
+{
+  "audit": {
+    "target": "ttstars-telegram-bot (post-remediation pass 2)",
+    "commit": "954e24b0316c537a39abd2090a579237ef6df567 + working tree",
+    "date": "2026-12-04",
+    "phases_completed": [
+      1,
+      2,
+      3,
+      4,
+      6
+    ]
+  },
+  "findings": [
+    {
+      "id": "SA-101",
+      "title": "Legacy top-up copies swallow webhooks after migration 019, under-crediting the canonical row",
+      "class": "other",
+      "severity": "high",
+      "likelihood": "medium",
+      "impact": "Платёж по старому счёту top-up принимается провайдером, но баланс не зачисляется: webhook находит отменённую legacy-строку в store_orders и не доходит до balance_topups.",
+      "location": {
+        "file": "app/services/crud/stars_order_support/webhook_dispatch.py",
+        "line": 52
+      },
+      "evidence": "process_* сначала ищет заказ в store_orders; terminal-строка возвращается до _process_topup_fallback. Миграция 019 отменяет legacy-строки, но не чистит идентификаторы.",
+      "attack_scenario": "Пользователь оплачивает счёт legacy top-up после деплоя: webhook находит CANCELED-копию, возвращает её, canonical balance_topups остаётся pending.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-money",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "Пропускать legacy TOPUP-строки в order-lookup и уходить в top-up fallback. Исправлено: _is_legacy_topup_order.",
+      "status": "fixed"
+    },
+    {
+      "id": "SA-102",
+      "title": "Checks stuck in PROCESSING after ambiguous delivery errors cannot be resolved by an operator",
+      "class": "other",
+      "severity": "medium",
+      "likelihood": "medium",
+      "impact": "Звёзды создателя заблокированы навсегда: close_check отказывает для PROCESSING, других путей нет.",
+      "location": {
+        "file": "app/services/crud/check.py",
+        "line": 404
+      },
+      "evidence": "close_check возвращает PROCESSING без изменений; _reserve_for_claim и _finalize_claim требуют нового claim; admin close игнорирует outcome.",
+      "attack_scenario": "Любая ошибка Fragment вне списка 'точно не доставлено' оставляет чек PROCESSING; восстановление только правкой БД.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-money",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "Добавлен admin resolve endpoint (redeem/release/refund) и resolve_processing_check. Исправлено.",
+      "status": "fixed"
+    },
+    {
+      "id": "SA-103",
+      "title": "Payment for a canceled or rejected sell order is neither refunded nor recorded",
+      "class": "other",
+      "severity": "high",
+      "likelihood": "medium",
+      "impact": "Пользователь оплачивает инвойс отменённого sell-заказа: звёзды списаны, выплаты и возврата нет.",
+      "location": {
+        "file": "app/services/crud/stars_sell_order.py",
+        "line": 413
+      },
+      "evidence": "process_successful_payment возвращал None для CANCELED/REJECTED/REFUNDED, поэтому handler завершался до проверки дублей.",
+      "attack_scenario": "Пользователь запрашивает новый quote (старый ордер → CANCELED) и оплачивает старую ссылку.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-money",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "Возвращать DTO для этих статусов и автоматически возвращать платёж в handler. Исправлено.",
+      "status": "fixed"
+    },
+    {
+      "id": "SA-104",
+      "title": "Top-up webhook overwrote provider identifiers before verification",
+      "class": "authn",
+      "severity": "medium",
+      "likelihood": "low",
+      "impact": "Асимметрия с заказами: callback мог перенаправить проверку top-up на другой платёж при утечке/обходе подписи.",
+      "location": {
+        "file": "app/services/crud/stars_order_support/topups.py",
+        "line": 415
+      },
+      "evidence": "process_topup_webhook записывал provider_invoice_id/payment_payload/provider_reference до verify_order.",
+      "attack_scenario": "Валидный по подписи callback с несогласованными идентификаторами перезаписывает поля, которые затем читает _is_topup_paid.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-money",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "Писать только проверенный provider_status; идентификаторы остаются creation-time. Исправлено.",
+      "status": "fixed"
+    },
+    {
+      "id": "SA-105",
+      "title": "Webhook IP allowlist silently disables itself on an invalid entry",
+      "class": "authz",
+      "severity": "medium",
+      "likelihood": "medium",
+      "impact": "Опечатка в IP/сети превращает allowlist в пустой список, и проверка считается выключенной.",
+      "location": {
+        "file": "app/endpoints/webhook_ip.py",
+        "line": 26
+      },
+      "evidence": "parse_trusted_sources логировал warning и выбрасывал некорректные элементы; пустой результат означает 'без ограничений'.",
+      "attack_scenario": "Оператор задаёт 999.1.1.1 — allowlist исчезает без явной ошибки.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-auth",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "Некорректный элемент теперь raise ValueError на старте. Исправлено.",
+      "status": "fixed"
+    },
+    {
+      "id": "SA-106",
+      "title": "Non-ASCII secret header causes a 500 instead of a rejection",
+      "class": "dos",
+      "severity": "low",
+      "likelihood": "high",
+      "impact": "Неаутентифицированные запросы с не-ASCII заголовком вызывают TypeError и шум в логах; 401/404 подменяется на 500.",
+      "location": {
+        "file": "app/endpoints/metrics.py",
+        "line": 89
+      },
+      "evidence": "secrets.compare_digest(str, str) требует ASCII и не был обёрнут; Starlette декодирует заголовки как latin-1.",
+      "attack_scenario": "curl -H $'X-Metrics-Token: \\xff' /api/metrics/stats.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-auth",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "Общий secure_equals сравнивает байты и возвращает False. Исправлено в metrics и Telegram webhook.",
+      "status": "fixed"
+    },
+    {
+      "id": "SA-107",
+      "title": "Webhook secret was stripped for comparison but not for registration",
+      "class": "other",
+      "severity": "low",
+      "likelihood": "medium",
+      "impact": "Секрет с пробелами регистрируется в Telegram иначе, чем сравнивается: бот получает 401 на все апдейты или не стартует.",
+      "location": {
+        "file": "app/models/config/env/telegram.py",
+        "line": 10
+      },
+      "evidence": "verify_secret использовал strip(), SetWebhook — сырое значение из конфига.",
+      "attack_scenario": "TELEGRAM_WEBHOOK_SECRET=\" s3cret \" из copy/paste.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-auth",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "Нормализация в field_validator конфига. Исправлено.",
+      "status": "fixed"
+    },
+    {
+      "id": "SA-108",
+      "title": "Absolute session lifetime can be bypassed by a future issued_at",
+      "class": "authn",
+      "severity": "low",
+      "likelihood": "low",
+      "impact": "При записи в Redis issued_at из будущего отключает абсолютный лимит; сессия живёт бесконечно.",
+      "location": {
+        "file": "app/endpoints/miniapp/sessions.py",
+        "line": 106
+      },
+      "evidence": "Проверялось только now - issued_at > max_ttl, отрицательный возраст проходил.",
+      "attack_scenario": "Запись в Redis (компрометация хранилища) с issued_at = now + 1 год.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-auth",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "issued_at в будущем (>60с) отклоняется. Исправлено.",
+      "status": "fixed"
+    },
+    {
+      "id": "SA-109",
+      "title": "Pagination advertised pages that the fetch clamp makes unreachable",
+      "class": "other",
+      "severity": "low",
+      "likelihood": "medium",
+      "impact": "Для аккаунтов с >10k записей total_pages/has_next указывают на страницы, которые всегда пустые.",
+      "location": {
+        "file": "app/services/crud/stars_order_support/queries.py",
+        "line": 178
+      },
+      "evidence": "fetch_limit ограничен 10 000, а total_pages считался от полного count.",
+      "attack_scenario": "Админ открывает page=200 при 50k заказов: пустой список, но has_next=true.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-money",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "_page_window считает страницы от достижимого окна. Исправлено.",
+      "status": "fixed"
+    },
+    {
+      "id": "SA-110",
+      "title": "Force-reopen debits the user and reopens the order in separate transactions",
+      "class": "other",
+      "severity": "medium",
+      "likelihood": "low",
+      "impact": "Двойное списание при повторной попытке: debit закоммичен, reopen — нет; или два параллельных retry.",
+      "location": {
+        "file": "app/services/crud/stars_order_support/order_verification.py",
+        "line": 268
+      },
+      "evidence": "_debit_user_balance_if_enough и _update_order делают отдельные коммиты, без CAS/лока.",
+      "attack_scenario": "Админ дважды нажимает force fulfill; при сбое между коммитами повторный retry списывает ещё раз.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-money",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "Сделать debit+CAS FAILED→PAYMENT_CONFIRMED одной транзакцией (аналог fail_and_refund). Не исправлено.",
+      "status": "open"
+    },
+    {
+      "id": "SA-111",
+      "title": "Check password limiter is per-account and fails open on Redis errors",
+      "class": "authz",
+      "severity": "low",
+      "likelihood": "medium",
+      "impact": "При сбое Redis лимит не действует; N аккаунтов дают 5N попыток; пароль из 4 цифр перебираем.",
+      "location": {
+        "file": "app/services/crud/check.py",
+        "line": 744
+      },
+      "evidence": "Ключ включает user_id, а исключения Redis проглатываются; минимальная длина 4.",
+      "attack_scenario": "Много аккаунтов против публичного check-а без claim_username.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-money",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "Добавить глобальный счётчик на код и поднять минимальную длину/энтропию. Не исправлено.",
+      "status": "open"
+    },
+    {
+      "id": "SA-112",
+      "title": "Self-referral cashback remains possible with a fresh second account",
+      "class": "other",
+      "severity": "medium",
+      "likelihood": "medium",
+      "impact": "Пользователь получает 2-3.5% кэшбэка с собственных покупок через второй аккаунт.",
+      "location": {
+        "file": "app/services/crud/user.py",
+        "line": 421
+      },
+      "evidence": "Окно 7 дней ограничивает старые аккаунты, но новый аккаунт можно привязать к себе же; BALANCE-заказы исключены, внешние — нет.",
+      "attack_scenario": "Аккаунт B регистрируется и открывает ?start=ref_A; A выводит награды.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-money",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "Продуктовое решение: ограничить вывод для самоприглашения или ввести антифрод по device/payment. Принятый риск.",
+      "status": "open"
+    },
+    {
+      "id": "SA-113",
+      "title": "Forwarded IP is trusted without verifying the peer is the configured proxy",
+      "class": "authz",
+      "severity": "medium",
+      "likelihood": "low",
+      "impact": "При прямом доступе к сокету и trust_forwarded_ip=true клиент подделывает XFF и обходит allowlist.",
+      "location": {
+        "file": "app/endpoints/webhook_ip.py",
+        "line": 40
+      },
+      "evidence": "resolve_source_ip не проверяет request.client.host на принадлежность доверенному прокси.",
+      "attack_scenario": "Порт контейнера доступен напрямую: X-Forwarded-For: <allowlisted>.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-auth",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "Доверять XFF только от loopback/private peer или из списка proxy-сетей. Не исправлено.",
+      "status": "open"
+    },
+    {
+      "id": "SA-114",
+      "title": "Telegram update body is parsed before the webhook secret is checked",
+      "class": "dos",
+      "severity": "low",
+      "likelihood": "medium",
+      "impact": "Неаутентифицированный парсинг крупного JSON до проверки секрета; 422 раскрывает имя заголовка.",
+      "location": {
+        "file": "app/endpoints/telegram.py",
+        "line": 122
+      },
+      "evidence": "Update: Body() и Header() решаются до тела handler-а, где вызывается verify_secret.",
+      "attack_scenario": "Большой JSON без заголовка на webhook-путь.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-auth",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "Вынести проверку в dependency/middleware до разбора тела и ограничить размер. Не исправлено.",
+      "status": "open"
+    },
+    {
+      "id": "SA-115",
+      "title": "Unmigrated legacy session keys expose raw bearer tokens until first use",
+      "class": "secrets",
+      "severity": "medium",
+      "likelihood": "low",
+      "impact": "Read-only доступ к Redis во время перехода даёт реальные токены всех 'спящих' пользователей.",
+      "location": {
+        "file": "app/endpoints/miniapp/sessions.py",
+        "line": 86
+      },
+      "evidence": "Миграция ленивая: ключ переписывается только при resolve_session.",
+      "attack_scenario": "Дамп KEYS miniapp_session:* и replay суффикса как Bearer.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-auth",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "При деплое очистить все сессии (пользователи перелогинятся) или разово прогнать SCAN-миграцию. Не исправлено кодом.",
+      "status": "open"
+    },
+    {
+      "id": "SA-116",
+      "title": "Runtime user owns the application code and virtualenv",
+      "class": "cloud",
+      "severity": "low",
+      "likelihood": "low",
+      "impact": "RCE внутри контейнера может записать backdoor в /app или .venv и пережить рестарт.",
+      "location": {
+        "file": "Dockerfile",
+        "line": 25
+      },
+      "evidence": "COPY --chown=app:app на весь /app; read_only не включён.",
+      "attack_scenario": "Компрометация зависимости при импорте пишет .pth в site-packages.",
+      "verdict": "confirmed",
+      "found_by": "pass2-hunter-auth",
+      "validated_by": "lead-validator (Zed agent)",
+      "remediation": "chown только на записываемые пути + read_only/tmpfs. Не исправлено.",
+      "status": "open"
+    }
+  ]
+}
