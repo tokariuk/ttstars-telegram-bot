@@ -27,6 +27,10 @@ services:
       ports:
          - "127.0.0.1:${SERVER_PORT}:${SERVER_PORT}"
       entrypoint: [ "/app/scripts/run-bot.sh" ]
+      security_opt:
+         - no-new-privileges:true
+      cap_drop:
+         - ALL
 
 volumes:
    redis-data:

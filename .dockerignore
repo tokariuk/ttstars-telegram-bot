@@ -9,9 +9,12 @@
 
 # Environment
 .venv/
-.env
+.env*
+*.pem
+*.key
 venv/
 docker-compose.yml
+data/
 
 # Cache
 __pycache__/
