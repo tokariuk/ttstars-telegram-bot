@@ -52,6 +52,7 @@ def _config() -> Any:
             statement_min_interval_seconds=60,
             amount_tolerance_percent="2",
             round_amount_to_whole=True,
+            trust_webhook=True,
         ),
         heleket_pay=SimpleNamespace(
             merchant_id="heleket-id",

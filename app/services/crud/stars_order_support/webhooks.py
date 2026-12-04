@@ -4,6 +4,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from app.enums.stars_order import StarsOrderStatus, StarsPaymentProvider
+from app.models.dto.balance_topup import BalanceTopupDto
 from app.models.dto.stars_order import StarsOrderDto
 from app.models.sql.stars_order import StarsOrder
 from app.services.postgres import SQLSessionContext
@@ -248,16 +249,34 @@ async def process_heleket_webhook_invoice(
     return await _try_fulfill_after_paid(service=service, order=transitioned or dto)
 
 
+async def _monobank_payment_result(
+    *,
+    service: StarsOrderService,
+    order: StarsOrderDto,
+    amount_minor: int | None,
+) -> tuple[bool, str]:
+    monobank_service = service.monobank_pay_service
+    if monobank_service.trust_webhook:
+        # The endpoint already validated the account, currency and hold flag, so
+        # the webhook item alone is enough to credit the payment.
+        return monobank_service.webhook_payment_status(
+            amount_minor=int(amount_minor or 0),
+            expected_amount_minor=int(order.provider_amount_minor or 0),
+        )
+    return await service._is_order_paid(order=order)
+
+
 async def process_monobank_webhook_event(
     *,
     service: StarsOrderService,
     comment: str | None = None,
+    amount_minor: int | None = None,
+    item_id: str | None = None,
 ) -> StarsOrderDto | None:
     code = service.monobank_pay_service.extract_code(comment)
     if code is None:
         return None
 
-    order: StarsOrder | None = None
     async with SQLSessionContext(session_pool=service.session_pool) as (repository, _uow):
         order = await repository.stars_orders.get_by_provider_payload(
             provider=StarsPaymentProvider.MONOBANK_PAY,
@@ -273,20 +292,19 @@ async def process_monobank_webhook_event(
         StarsOrderStatus.CANCELED,
     }:
         return dto
+    if dto.status not in {
+        StarsOrderStatus.CREATING_PAYMENT,
+        StarsOrderStatus.PENDING_PAYMENT,
+    }:
+        return dto
 
-    # The webhook only locates the order by its comment code. Confirmation uses
-    # the statement API and the amount stored at creation time, so a forged
-    # callback cannot mark an order as paid.
-    is_paid, verified_status = await service._is_order_paid(order=dto)
-    dto = (
-        await service._update_order(
-            order_id=dto.id,
-            provider_status=verified_status,
-        )
-        or dto
+    is_paid, provider_status = await _monobank_payment_result(
+        service=service,
+        order=dto,
+        amount_minor=amount_minor,
     )
     if not is_paid:
-        return dto
+        return await service._update_order(order_id=dto.id, provider_status=provider_status) or dto
 
     transitioned = await service._transition_order_status(
         order_id=dto.id,
@@ -295,10 +313,66 @@ async def process_monobank_webhook_event(
             StarsOrderStatus.CREATING_PAYMENT,
         ],
         to_status=StarsOrderStatus.PAYMENT_CONFIRMED,
-        provider_status=verified_status,
+        provider_status=provider_status,
+        provider_reference=_monobank_item_id(service=service, item_id=item_id),
         paid_at=datetime_now(),
     )
     return await _try_fulfill_after_paid(service=service, order=transitioned or dto)
+
+
+async def process_monobank_topup_event(
+    *,
+    service: StarsOrderService,
+    topup: BalanceTopupDto,
+    amount_minor: int | None = None,
+    item_id: str | None = None,
+) -> StarsOrderDto:
+    dto = service._topup_to_order_dto(topup=topup)
+    if topup.status in {
+        StarsOrderStatus.COMPLETED,
+        StarsOrderStatus.FAILED,
+        StarsOrderStatus.CANCELED,
+    }:
+        return dto
+    if topup.status not in {
+        StarsOrderStatus.CREATING_PAYMENT,
+        StarsOrderStatus.PENDING_PAYMENT,
+    }:
+        return dto
+
+    is_paid, provider_status = await _monobank_payment_result(
+        service=service,
+        order=dto,
+        amount_minor=amount_minor,
+    )
+    if not is_paid:
+        updated = await service._update_topup(
+            topup_id=topup.id,
+            provider_status=provider_status,
+        )
+        return service._topup_to_order_dto(topup=updated or topup)
+
+    transitioned = await service._transition_topup_status(
+        topup_id=topup.id,
+        from_statuses=[
+            StarsOrderStatus.PENDING_PAYMENT,
+            StarsOrderStatus.CREATING_PAYMENT,
+        ],
+        to_status=StarsOrderStatus.PAYMENT_CONFIRMED,
+        provider_status=provider_status,
+        provider_reference=_monobank_item_id(service=service, item_id=item_id),
+        paid_at=datetime_now(),
+    )
+    return await service._process_topup_webhook(
+        topup=transitioned or topup,
+        provider_status=provider_status,
+    )
+
+
+def _monobank_item_id(*, service: StarsOrderService, item_id: str | None) -> str | None:
+    if not service.monobank_pay_service.trust_webhook:
+        return None
+    return item_id
 
 
 async def process_xrocket_webhook_invoice(

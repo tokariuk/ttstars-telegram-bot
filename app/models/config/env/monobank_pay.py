@@ -18,6 +18,9 @@ class MonobankPayConfig(EnvSettings, env_prefix="MONOBANK_PAY_"):
     statement_min_interval_seconds: int = 60
     amount_tolerance_percent: str = "2"
     round_amount_to_whole: bool = True
+    # Credit from the (unsigned) webhook item immediately and reconcile with the
+    # statement in the background. Disable to require statement confirmation.
+    trust_webhook: bool = True
     webhook_path: str = "/monobank-pay/webhook"
     fee_percent: str = "0"
     min_payment_usd: str = "1"

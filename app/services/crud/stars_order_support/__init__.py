@@ -27,7 +27,12 @@ from .provider_helpers import (
     provider_currency,
     xrocket_callback_url,
 )
-from .runtime_ops import apply_referral_rewards, mark_failed_and_refund, poll_pending_orders
+from .runtime_ops import (
+    apply_referral_rewards,
+    mark_failed_and_refund,
+    poll_pending_orders,
+    promote_monobank_webhook_credits,
+)
 from .topups import (
     create_and_attach_topup_invoice,
     decode_topup_order_id,
@@ -75,6 +80,7 @@ __all__ = [
     "lzt_callback_url",
     "mark_failed_and_refund",
     "poll_pending_orders",
+    "promote_monobank_webhook_credits",
     "prepare_balance_order_payload",
     "prepare_external_order_payload",
     "process_crypto_webhook_invoice",

@@ -320,6 +320,28 @@ class BalanceTopupsRepository(BaseRepository):
             BalanceTopup.provider_reference == provider_reference,
         )
 
+    async def list_by_provider_status(
+        self,
+        *,
+        provider: StarsPaymentProvider,
+        provider_status: str,
+        created_after: datetime,
+        limit: int,
+    ) -> list[BalanceTopup]:
+        if limit <= 0:
+            return []
+        query: Select[tuple[BalanceTopup]] = (
+            select(BalanceTopup)
+            .where(
+                BalanceTopup.payment_provider == provider.value,
+                BalanceTopup.provider_status == provider_status,
+                BalanceTopup.created_at >= created_after,
+            )
+            .order_by(BalanceTopup.created_at.asc())
+            .limit(limit)
+        )
+        return list(await self.session.scalars(query))
+
     async def list_pending_for_polling(
         self,
         *,

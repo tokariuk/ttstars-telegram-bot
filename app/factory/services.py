@@ -116,6 +116,7 @@ def _create_payment_services(config: AppConfig) -> PaymentServices:
         statement_min_interval_seconds=config.monobank_pay.statement_min_interval_seconds,
         amount_tolerance_percent=config.monobank_pay.amount_tolerance_percent,
         round_amount_to_whole=config.monobank_pay.round_amount_to_whole,
+        trust_webhook=config.monobank_pay.trust_webhook,
     )
     heleket_pay_service = HeleketPayService(
         merchant_id=config.heleket_pay.merchant_id,

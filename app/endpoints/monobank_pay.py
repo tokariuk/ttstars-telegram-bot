@@ -36,6 +36,8 @@ def create_router(path: str) -> APIRouter:
         try:
             order = await stars_order_service.process_monobank_webhook_event(
                 comment=event.comment,
+                amount_minor=event.amount_minor,
+                item_id=event.item_id,
             )
             logger.info(
                 "Monobank webhook processed: item_id=%s amount_minor=%s local_order_id=%s",

@@ -246,6 +246,7 @@ class StarsOrderServiceSignatureTests(unittest.TestCase):
         "process_crypto_webhook_invoice",
         "process_lzt_webhook_invoice",
         "process_platega_webhook_payment",
+        "process_monobank_webhook_event",
         "process_heleket_webhook_invoice",
         "process_xrocket_webhook_invoice",
     )

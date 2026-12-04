@@ -10,6 +10,7 @@ from app.enums.stars_order import StarsOrderStatus, StarsPaymentProvider
 from app.models.dto.stars_order import StarsOrderDto
 from app.services.crud.stars_order_support.webhooks import (
     process_heleket_webhook_invoice,
+    process_monobank_webhook_event,
     process_platega_webhook_payment,
     process_xrocket_webhook_invoice,
 )
@@ -19,6 +20,7 @@ def _order(
     *,
     provider: StarsPaymentProvider,
     status: StarsOrderStatus = StarsOrderStatus.PENDING_PAYMENT,
+    provider_amount_minor: int | None = None,
 ) -> StarsOrderDto:
     now = datetime(2026, 1, 1, tzinfo=UTC)
     return StarsOrderDto.model_validate(
@@ -34,6 +36,7 @@ def _order(
             "status": status,
             "payment_payload": "stars-order-41",
             "provider_reference": "stored-reference",
+            "provider_amount_minor": provider_amount_minor,
             "created_at": now,
             "updated_at": now,
         }
@@ -74,9 +77,30 @@ class _FakeContext:
         return None
 
 
+class _FakeMonobankService:
+    def __init__(self, *, trust_webhook: bool = True) -> None:
+        self.trust_webhook = trust_webhook
+
+    def extract_code(self, value: str | None) -> str | None:
+        return "TTABCDEF" if value and "TTABCDEF" in value else None
+
+    def webhook_payment_status(
+        self,
+        *,
+        amount_minor: int,
+        expected_amount_minor: int,
+    ) -> tuple[bool, str]:
+        if amount_minor <= 0 or expected_amount_minor <= 0:
+            return False, "amount_missing"
+        if amount_minor < expected_amount_minor:
+            return False, "underpaid"
+        return True, "paid_webhook"
+
+
 def _service(*, order: StarsOrderDto, paid: bool) -> Any:
     return SimpleNamespace(
         session_pool=object(),
+        monobank_pay_service=_FakeMonobankService(),
         _is_order_paid=AsyncMock(return_value=(paid, "confirmed" if paid else "pending")),
         _update_order=AsyncMock(return_value=order),
         _transition_order_status=AsyncMock(return_value=order),
@@ -175,6 +199,46 @@ class WebhookOrderBindingTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("provider_reference", transition_kwargs)
         self.assertNotIn("payment_payload", transition_kwargs)
         self.assertEqual(transition_kwargs["to_status"], StarsOrderStatus.PAYMENT_CONFIRMED)
+
+
+class MonobankWebhookFastPathTests(unittest.IsolatedAsyncioTestCase):
+    async def _run(self, *, amount_minor: int) -> tuple[Any, _FakeOrdersRepository]:
+        order = _order(
+            provider=StarsPaymentProvider.MONOBANK_PAY,
+            provider_amount_minor=40_000,
+        )
+        repository = _FakeOrdersRepository(order)
+        service = _service(order=order, paid=False)
+        with patch(
+            "app.services.crud.stars_order_support.webhooks.SQLSessionContext",
+            new=lambda *, session_pool: _FakeContext(repository),
+        ):
+            await process_monobank_webhook_event(
+                service=service,
+                comment="ref TTABCDEF",
+                amount_minor=amount_minor,
+                item_id="item-1",
+            )
+        return service, repository
+
+    async def test_credits_from_webhook_without_statement_lookup(self) -> None:
+        service, repository = await self._run(amount_minor=40_000)
+
+        service._is_order_paid.assert_not_awaited()
+        self.assertEqual(repository.payload_lookups[0]["payment_payload"], "TTABCDEF")
+        transition_kwargs = service._transition_order_status.await_args.kwargs
+        self.assertEqual(transition_kwargs["to_status"], StarsOrderStatus.PAYMENT_CONFIRMED)
+        self.assertEqual(transition_kwargs["provider_status"], "paid_webhook")
+        self.assertEqual(transition_kwargs["provider_reference"], "item-1")
+
+    async def test_underpayment_does_not_credit(self) -> None:
+        service, _ = await self._run(amount_minor=10_000)
+
+        service._update_order.assert_awaited_once_with(
+            order_id=41,
+            provider_status="underpaid",
+        )
+        service._transition_order_status.assert_not_awaited()
 
 
 if __name__ == "__main__":

@@ -111,6 +111,9 @@ from app.services.crud.stars_order_support import (
     process_topup_webhook as process_topup_webhook_support,
 )
 from app.services.crud.stars_order_support import (
+    promote_monobank_webhook_credits as promote_monobank_webhook_credits_support,
+)
+from app.services.crud.stars_order_support import (
     provider_currency as provider_currency_support,
 )
 from app.services.crud.stars_order_support import topup_creation as topup_creation_support
@@ -813,10 +816,14 @@ class StarsOrderService(CrudService):
         self,
         *,
         comment: str | None = None,
+        amount_minor: int | None = None,
+        item_id: str | None = None,
     ) -> Optional[StarsOrderDto]:
         return await webhook_dispatch_support.process_monobank_webhook_event(
             service=self,
             comment=comment,
+            amount_minor=amount_minor,
+            item_id=item_id,
         )
 
     async def process_heleket_webhook_invoice(
@@ -848,12 +855,14 @@ class StarsOrderService(CrudService):
         )
 
     async def poll_pending_orders(self, *, limit: int) -> list[PaymentCheckResult]:
-        return await poll_pending_orders_support(
+        results = await poll_pending_orders_support(
             service=self,
             limit=limit,
             logger=logger,
             pending_created_after=datetime_now() - self.poll_unpaid_max_age,
         )
+        await self._promote_monobank_webhook_credits()
+        return results
 
     async def poll_pending_provider_orders(
         self,
@@ -871,6 +880,9 @@ class StarsOrderService(CrudService):
 
     async def _is_order_paid(self, *, order: StarsOrderDto) -> tuple[bool, str]:
         return await is_order_paid_support(service=self, order=order)
+
+    async def _promote_monobank_webhook_credits(self) -> None:
+        await promote_monobank_webhook_credits_support(service=self, logger=logger)
 
     async def _fulfill_paid_order(self, *, order_id: int) -> StarsOrderDto:
         return await fulfill_paid_order_support(

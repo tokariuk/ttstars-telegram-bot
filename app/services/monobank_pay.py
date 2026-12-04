@@ -95,6 +95,7 @@ class MonobankPayService:
         statement_min_interval_seconds: int = 60,
         amount_tolerance_percent: str = "2",
         round_amount_to_whole: bool = True,
+        trust_webhook: bool = True,
     ) -> None:
         self.token = (token or "").strip()
         self.jar_send_id = (jar_send_id or "").strip()
@@ -120,6 +121,7 @@ class MonobankPayService:
             ),
         )
         self.round_amount_to_whole = bool(round_amount_to_whole)
+        self.trust_webhook = bool(trust_webhook)
         self.timeout = ClientTimeout(total=20)
 
         self._account_id: str | None = self.statement_account or None
@@ -196,6 +198,28 @@ class MonobankPayService:
             status="paid",
             item_id=matching.item_id,
         )
+
+    def webhook_payment_status(
+        self,
+        *,
+        amount_minor: int,
+        expected_amount_minor: int,
+    ) -> tuple[bool, str]:
+        """Check a webhook item against the amount stored at order creation.
+
+        Account, currency and the hold flag are validated by ``is_relevant_event``
+        before this is called; here we only compare what was actually paid.
+        """
+
+        if expected_amount_minor <= 0 or amount_minor <= 0:
+            return False, "amount_missing"
+        if amount_minor < self._minimum_acceptable_amount(expected_amount_minor):
+            return False, "underpaid"
+        return True, "paid_webhook"
+
+    async def get_statement_item_ids(self) -> set[str]:
+        transfers = await self.get_statement()
+        return {transfer.item_id for transfer in transfers}
 
     async def get_statement(self) -> list[MonobankTransfer]:
         """Return the statement cache, refreshing it at most once per interval."""

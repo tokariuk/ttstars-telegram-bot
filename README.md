@@ -100,6 +100,9 @@ Runs `ruff format`, `ruff check --fix`, `mypy` and `pyright` over the project.
   - This method accepts **Ukrainian bank cards only**; the buyer pays a P2P transfer
     with a prefilled amount and comment code. Keep a single app process: the personal
     API allows about one statement request per 60 seconds.
+  - `MONOBANK_PAY_TRUST_WEBHOOK=true` (default) credits a payment from the webhook item
+    in seconds and flags anything the statement does not confirm; set it to `false`
+    to require statement confirmation first (up to a minute).
 - Configure fee settings to keep net income positive:
   - `*_FEE_PERCENT` (gateway fee)
   - `*_PAYOUT_FEE_PERCENT` and `*_PAYOUT_FIXED_USD` (withdrawal fee)

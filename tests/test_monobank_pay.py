@@ -296,6 +296,51 @@ class MonobankAccountResolutionTests(unittest.TestCase):
         self.assertEqual(url, "https://send.monobank.ua/jar/jar123?a=400.00&t=TTABCDEF")
 
 
+class MonobankWebhookAmountTests(unittest.TestCase):
+    def test_accepts_payment_within_tolerance(self) -> None:
+        service = _service()
+
+        is_paid, status = service.webhook_payment_status(
+            amount_minor=40_000,
+            expected_amount_minor=40_000,
+        )
+
+        self.assertTrue(is_paid)
+        self.assertEqual(status, "paid_webhook")
+
+    def test_accepts_overpayment(self) -> None:
+        service = _service()
+
+        is_paid, _ = service.webhook_payment_status(
+            amount_minor=45_000,
+            expected_amount_minor=40_000,
+        )
+
+        self.assertTrue(is_paid)
+
+    def test_rejects_underpayment(self) -> None:
+        service = _service()
+
+        is_paid, status = service.webhook_payment_status(
+            amount_minor=10_000,
+            expected_amount_minor=40_000,
+        )
+
+        self.assertFalse(is_paid)
+        self.assertEqual(status, "underpaid")
+
+    def test_rejects_missing_amounts(self) -> None:
+        service = _service()
+
+        is_paid, status = service.webhook_payment_status(
+            amount_minor=0,
+            expected_amount_minor=40_000,
+        )
+
+        self.assertFalse(is_paid)
+        self.assertEqual(status, "amount_missing")
+
+
 class MonobankWebhookRegistrationTests(unittest.IsolatedAsyncioTestCase):
     async def test_registers_webhook_url(self) -> None:
         service = _service()

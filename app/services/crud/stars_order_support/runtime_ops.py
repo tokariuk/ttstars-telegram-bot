@@ -2,19 +2,30 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.enums.stars_order import StarsOrderProductType, StarsPaymentProvider
+from app.enums.stars_order import (
+    StarsOrderProductType,
+    StarsOrderStatus,
+    StarsPaymentProvider,
+)
 from app.models.sql import User
 from app.models.sql.stars_order import StarsOrder
 from app.services.postgres import SQLSessionContext
 from app.utils.time import datetime_now
 
 from .constants import REFERRAL_LEVELS_COUNT
+
+MONOBANK_WEBHOOK_PAID_STATUS = "paid_webhook"
+MONOBANK_WEBHOOK_VERIFIED_STATUS = "paid"
+MONOBANK_WEBHOOK_UNVERIFIED_STATUS = "webhook_unverified"
+MONOBANK_WEBHOOK_RECONCILE_KEY = "monobank:webhook:reconcile"
+MONOBANK_WEBHOOK_RECONCILE_TTL_SECONDS = 55
+MONOBANK_WEBHOOK_UNVERIFIED_AFTER = timedelta(minutes=15)
 
 if TYPE_CHECKING:
     from app.models.dto.stars_order import StarsOrderDto
@@ -74,6 +85,131 @@ async def poll_pending_orders(
         *(verify_topup_one(int(topup.id)) for topup in pending_topups),
     )
     return [result for result in results if result is not None]
+
+
+async def promote_monobank_webhook_credits(
+    *,
+    service: StarsOrderService,
+    logger: logging.Logger,
+) -> None:
+    """Mark webhook-credited payments verified once the statement confirms them.
+
+    Fast-path crediting relies on an unsigned webhook, so the statement remains
+    the audit trail: an item that never appears in it is flagged for an operator.
+    """
+
+    monobank_service = service.monobank_pay_service
+    if not monobank_service.configured or not monobank_service.trust_webhook:
+        return
+
+    try:
+        acquired = await service.redis.set(
+            MONOBANK_WEBHOOK_RECONCILE_KEY,
+            "1",
+            nx=True,
+            ex=MONOBANK_WEBHOOK_RECONCILE_TTL_SECONDS,
+        )
+        if not acquired:
+            return
+
+        created_after = datetime_now() - timedelta(hours=2)
+        async with SQLSessionContext(session_pool=service.session_pool) as (repository, _uow):
+            orders = await repository.stars_orders.list_by_provider_status(
+                provider=StarsPaymentProvider.MONOBANK_PAY,
+                provider_status=MONOBANK_WEBHOOK_PAID_STATUS,
+                created_after=created_after,
+                limit=100,
+            )
+            topups = await repository.balance_topups.list_by_provider_status(
+                provider=StarsPaymentProvider.MONOBANK_PAY,
+                provider_status=MONOBANK_WEBHOOK_PAID_STATUS,
+                created_after=created_after,
+                limit=100,
+            )
+        if not orders and not topups:
+            return
+
+        seen_item_ids = await monobank_service.get_statement_item_ids()
+        deadline = datetime_now() - MONOBANK_WEBHOOK_UNVERIFIED_AFTER
+
+        for order in orders:
+            await _promote_monobank_credit(
+                service=service,
+                logger=logger,
+                row_id=order.id,
+                reference=order.provider_reference,
+                created_at=order.created_at,
+                status=order.status,
+                seen_item_ids=seen_item_ids,
+                deadline=deadline,
+                is_topup=False,
+            )
+        for topup in topups:
+            await _promote_monobank_credit(
+                service=service,
+                logger=logger,
+                row_id=topup.id,
+                reference=topup.provider_reference,
+                created_at=topup.created_at,
+                status=topup.status,
+                seen_item_ids=seen_item_ids,
+                deadline=deadline,
+                is_topup=True,
+            )
+    except Exception:
+        logger.exception("Failed to reconcile Monobank webhook credits.")
+
+
+async def _promote_monobank_credit(
+    *,
+    service: StarsOrderService,
+    logger: logging.Logger,
+    row_id: int,
+    reference: str | None,
+    created_at: datetime,
+    status: str,
+    seen_item_ids: set[str],
+    deadline: datetime,
+    is_topup: bool,
+) -> None:
+    if status in {StarsOrderStatus.FAILED, StarsOrderStatus.CANCELED}:
+        return
+    normalized_reference = (reference or "").strip()
+    if normalized_reference and normalized_reference in seen_item_ids:
+        await _set_monobank_provider_status(
+            service=service,
+            row_id=row_id,
+            provider_status=MONOBANK_WEBHOOK_VERIFIED_STATUS,
+            is_topup=is_topup,
+        )
+        return
+    if created_at >= deadline:
+        return
+    await _set_monobank_provider_status(
+        service=service,
+        row_id=row_id,
+        provider_status=MONOBANK_WEBHOOK_UNVERIFIED_STATUS,
+        is_topup=is_topup,
+    )
+    logger.error(
+        "Monobank webhook payment was not found in the statement: %s id=%s reference=%s",
+        "top-up" if is_topup else "order",
+        row_id,
+        normalized_reference or "-",
+    )
+
+
+async def _set_monobank_provider_status(
+    *,
+    service: StarsOrderService,
+    row_id: int,
+    provider_status: str,
+    is_topup: bool,
+) -> None:
+    if is_topup:
+        await service._update_topup(topup_id=row_id, provider_status=provider_status)
+        return
+    await service._update_order(order_id=row_id, provider_status=provider_status)
 
 
 async def apply_referral_rewards(

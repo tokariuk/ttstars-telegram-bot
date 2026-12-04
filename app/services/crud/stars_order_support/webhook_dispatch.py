@@ -20,6 +20,9 @@ from .webhooks import (
     process_lzt_webhook_invoice as process_lzt_order_invoice,
 )
 from .webhooks import (
+    process_monobank_topup_event as process_monobank_topup_payment,
+)
+from .webhooks import (
     process_monobank_webhook_event as process_monobank_order_event,
 )
 from .webhooks import (
@@ -192,17 +195,31 @@ async def process_monobank_webhook_event(
     *,
     service: StarsOrderService,
     comment: str | None = None,
+    amount_minor: int | None = None,
+    item_id: str | None = None,
 ) -> StarsOrderDto | None:
-    order = await process_monobank_order_event(service=service, comment=comment)
+    order = await process_monobank_order_event(
+        service=service,
+        comment=comment,
+        amount_minor=amount_minor,
+        item_id=item_id,
+    )
     if order is not None and not _is_legacy_topup_order(order):
         return order
     code = service.monobank_pay_service.extract_code(comment)
     if code is None:
         return None
-    return await _process_topup_fallback(
-        service=service,
+    topup = await service._find_topup_for_webhook(
         providers=[StarsPaymentProvider.MONOBANK_PAY],
         payment_payload=code,
+    )
+    if topup is None:
+        return None
+    return await process_monobank_topup_payment(
+        service=service,
+        topup=topup,
+        amount_minor=amount_minor,
+        item_id=item_id,
     )
 
 
