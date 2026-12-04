@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
+import logging
 import re
+import secrets
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Optional
@@ -11,7 +14,7 @@ from redis.asyncio import Redis
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.enums.check import CheckStatus
+from app.enums.check import CheckProcessingResolution, CheckStatus
 from app.models.config import AppConfig
 from app.models.dto.check import CheckDto
 from app.models.sql import User, UserCheck
@@ -26,6 +29,26 @@ _CODE_RE = re.compile(r"^[a-f0-9]{16}$")
 _START_RE = re.compile(r"^check_([a-f0-9]{16})$")
 _MAX_CODE_GENERATION_ATTEMPTS = 20
 _MAX_PASSWORD_LEN = 64
+_MIN_PASSWORD_LEN = 4
+_MAX_CLAIM_PASSWORD_ATTEMPTS = 5
+_CLAIM_PASSWORD_ATTEMPTS_TTL_SECONDS = 15 * 60
+_PASSWORD_HASH_PREFIX = "pbkdf2_sha256"
+_PASSWORD_HASH_ITERATIONS = 200_000
+_CLAIM_PASSWORD_ATTEMPTS_SCRIPT = """
+local current = redis.call('INCR', KEYS[1])
+redis.call('EXPIRE', KEYS[1], ARGV[1])
+return current
+"""
+_UNDELIVERED_CHECK_ERROR_MARKERS: tuple[str, ...] = (
+    "fragment service is not configured",
+    "balance is too low",
+    "payload is not a valid boc comment",
+    "invalid stars count",
+    "recipient username is invalid",
+    "failed to link ton wallet",
+)
+
+logger: logging.Logger = logging.getLogger(name=__name__)
 
 
 class CheckServiceError(RuntimeError):
@@ -342,6 +365,47 @@ class CheckService(CrudService):
             await session.refresh(check)
             return check.dto()
 
+    async def resolve_processing_check(
+        self,
+        *,
+        check_id: int,
+        resolution: CheckProcessingResolution,
+    ) -> Optional[CheckDto]:
+        """Resolve a check stuck in PROCESSING after an ambiguous delivery error."""
+
+        now = datetime_now()
+        creator_id: int | None = None
+        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
+            session = repository.session
+            check = await session.scalar(
+                select(UserCheck).where(UserCheck.id == check_id).with_for_update()
+            )
+            if check is None:
+                return None
+            if check.status != CheckStatus.PROCESSING:
+                return check.dto()
+            creator_id = int(check.creator_id)
+            if resolution == CheckProcessingResolution.REDEEM:
+                check.status = CheckStatus.REDEEMED
+                check.redeemed_at = now
+            elif resolution == CheckProcessingResolution.RELEASE:
+                check.status = CheckStatus.ACTIVE
+                check.recipient_id = None
+            else:
+                creator = await session.scalar(
+                    select(User).where(User.id == creator_id).with_for_update()
+                )
+                if creator is None:
+                    return check.dto()
+                creator.balance_cents = int(creator.balance_cents) + int(check.amount_cents)
+                check.status = CheckStatus.CLOSED
+                check.closed_at = now
+            await session.commit()
+            await session.refresh(check)
+        if resolution == CheckProcessingResolution.REFUND and creator_id is not None:
+            await self._clear_user_cache(user_id=creator_id)
+        return check.dto()
+
     async def close_check(self, *, creator_id: int, check_id: int) -> CheckCloseResult:
         async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
             session = repository.session
@@ -433,10 +497,24 @@ class CheckService(CrudService):
             )
         except Exception as error:
             error_text = str(error).strip() or "Unknown delivery error."
-            await self._release_processing_check(
-                check_id=reserved.id,
-                error_text=error_text,
-            )
+            if self._is_definitely_undelivered_delivery_error(error_text):
+                await self._release_processing_check(
+                    check_id=reserved.id,
+                    error_text=error_text,
+                )
+            else:
+                # The transfer may already be on-chain: releasing the check would
+                # pay the recipient twice on the next claim. Keep it PROCESSING
+                # for operator reconciliation instead.
+                await self._mark_processing_check_uncertain(
+                    check_id=reserved.id,
+                    error_text=error_text,
+                )
+                logger.error(
+                    "Check %s delivery outcome is uncertain; kept processing: %s",
+                    reserved.id,
+                    error_text,
+                )
             updated = await self.get(check_id=reserved.id)
             return CheckClaimResult(
                 outcome=CheckClaimOutcome.DELIVERY_FAILED,
@@ -504,17 +582,28 @@ class CheckService(CrudService):
                     )
 
             if check.claim_password_hash:
+                attempts_key = self._claim_attempts_key(
+                    code=code,
+                    recipient_user_id=recipient_user_id,
+                )
+                if await self._claim_password_attempts_exceeded(attempts_key):
+                    return CheckClaimResult(
+                        outcome=CheckClaimOutcome.PASSWORD_INVALID,
+                        check=check.dto(),
+                    )
                 normalized_password = self._normalize_password(claim_password)
                 if normalized_password is None:
                     return CheckClaimResult(
                         outcome=CheckClaimOutcome.PASSWORD_REQUIRED,
                         check=check.dto(),
                     )
-                if self._hash_password(normalized_password) != check.claim_password_hash:
+                if not self._verify_password(normalized_password, check.claim_password_hash):
+                    await self._record_failed_claim_password(attempts_key)
                     return CheckClaimResult(
                         outcome=CheckClaimOutcome.PASSWORD_INVALID,
                         check=check.dto(),
                     )
+                await self._clear_claim_password_attempts(attempts_key)
 
             check.status = CheckStatus.PROCESSING
             check.recipient_id = recipient_user_id
@@ -554,6 +643,34 @@ class CheckService(CrudService):
             await session.commit()
             await session.refresh(db_check)
             return db_check.dto()
+
+    @staticmethod
+    def _is_definitely_undelivered_delivery_error(error_text: str) -> bool:
+        lowered = error_text.strip().lower()
+        return any(marker in lowered for marker in _UNDELIVERED_CHECK_ERROR_MARKERS)
+
+    async def _mark_processing_check_uncertain(
+        self,
+        *,
+        check_id: int,
+        error_text: str,
+    ) -> None:
+        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
+            session = repository.session
+            check = await session.scalar(
+                select(UserCheck)
+                .where(
+                    and_(
+                        UserCheck.id == check_id,
+                        UserCheck.status == CheckStatus.PROCESSING.value,
+                    )
+                )
+                .with_for_update()
+            )
+            if check is None:
+                return
+            check.last_error = error_text
+            await session.commit()
 
     async def _release_processing_check(
         self,
@@ -617,8 +734,81 @@ class CheckService(CrudService):
         normalized = cls._normalize_password(value)
         if normalized is None:
             return None
+        if len(normalized) < _MIN_PASSWORD_LEN:
+            raise ValidationError(
+                f"Claim password must be at least {_MIN_PASSWORD_LEN} characters."
+            )
         return cls._hash_password(normalized)
 
     @staticmethod
     def _hash_password(value: str) -> str:
-        return hashlib.sha256(value.encode("utf-8")).hexdigest()
+        salt = secrets.token_bytes(16)
+        digest = hashlib.pbkdf2_hmac(
+            "sha256",
+            value.encode("utf-8"),
+            salt,
+            _PASSWORD_HASH_ITERATIONS,
+        )
+        return f"{_PASSWORD_HASH_PREFIX}${_PASSWORD_HASH_ITERATIONS}${salt.hex()}${digest.hex()}"
+
+    @staticmethod
+    def _verify_password(value: str, stored_hash: str) -> bool:
+        stored = (stored_hash or "").strip()
+        if not stored:
+            return False
+        if stored.startswith(f"{_PASSWORD_HASH_PREFIX}$"):
+            try:
+                _, iterations_raw, salt_hex, digest_hex = stored.split("$", 3)
+                iterations = int(iterations_raw)
+                salt = bytes.fromhex(salt_hex)
+                expected = bytes.fromhex(digest_hex)
+            except TypeError, ValueError:
+                return False
+            if iterations <= 0:
+                return False
+            actual = hashlib.pbkdf2_hmac(
+                "sha256",
+                value.encode("utf-8"),
+                salt,
+                iterations,
+            )
+            return hmac.compare_digest(actual, expected)
+        # Legacy unsalted SHA-256 rows keep working; they are replaced on the next set.
+        legacy = hashlib.sha256(value.encode("utf-8")).hexdigest()
+        return hmac.compare_digest(legacy, stored)
+
+    @staticmethod
+    def _claim_attempts_key(*, code: str, recipient_user_id: int) -> str:
+        code_digest = hashlib.sha256(code.encode("utf-8")).hexdigest()
+        return build_key("check_claim_password_attempts", code_digest, recipient_user_id)
+
+    async def _claim_password_attempts_exceeded(self, key: str) -> bool:
+        try:
+            raw = await self.redis.get(key)
+        except Exception:
+            logger.exception("Failed to read claim password attempts from Redis.")
+            return False
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8", errors="ignore")
+        try:
+            attempts = int(raw or 0)
+        except TypeError, ValueError:
+            return False
+        return attempts >= _MAX_CLAIM_PASSWORD_ATTEMPTS
+
+    async def _record_failed_claim_password(self, key: str) -> None:
+        try:
+            await self.redis.eval(
+                _CLAIM_PASSWORD_ATTEMPTS_SCRIPT,
+                1,
+                key,
+                _CLAIM_PASSWORD_ATTEMPTS_TTL_SECONDS,
+            )
+        except Exception:
+            logger.exception("Failed to record a failed claim password attempt.")
+
+    async def _clear_claim_password_attempts(self, key: str) -> None:
+        try:
+            await self.redis.delete(key)
+        except Exception:
+            logger.exception("Failed to clear claim password attempts.")

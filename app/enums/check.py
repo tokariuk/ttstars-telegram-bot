@@ -8,3 +8,9 @@ class CheckStatus(StrEnum):
     PROCESSING = "processing"
     REDEEMED = "redeemed"
     CLOSED = "closed"
+
+
+class CheckProcessingResolution(StrEnum):
+    REDEEM = "redeem"
+    RELEASE = "release"
+    REFUND = "refund"

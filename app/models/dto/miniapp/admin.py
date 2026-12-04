@@ -6,6 +6,7 @@ from typing import Optional
 
 from pydantic import Field
 
+from app.enums.check import CheckProcessingResolution
 from app.models.base import PydanticModel
 
 from .checks import CheckResponse
@@ -36,6 +37,10 @@ class AdminUsersPageResponse(PydanticModel):
     page_size: int
     total_pages: int
     has_next: bool
+
+
+class AdminResolveCheckRequest(PydanticModel):
+    resolution: CheckProcessingResolution
 
 
 class AdminUserDetailResponse(PydanticModel):
