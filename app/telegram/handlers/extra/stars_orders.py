@@ -24,7 +24,7 @@ from app.enums.stars_order import (
     StarsOrderStatus,
     StarsPaymentProvider,
 )
-from app.enums.stars_sell_order import StarsSellOrderStatus
+from app.enums.stars_sell_order import StarsSellOrderStatus, StarsSellPayoutMethod
 from app.models.config import AppConfig
 from app.models.dto.stars_sell_order import StarsSellOrderDto
 from app.models.dto.user import UserDto
@@ -51,6 +51,12 @@ router: Final[Router] = Router(name=__name__)
 _stars_orders_task: asyncio.Task[None] | None = None
 _ton_payments_task: asyncio.Task[None] | None = None
 _CLOSE_RESULT_NOTICE_CALLBACK: Final[str] = "storefront_close_result_notice"
+
+
+def _payout_method_text(*, i18n: I18nContext, method: object) -> str:
+    if method == StarsSellPayoutMethod.UKRAINIAN_BANK_CARD:
+        return str(i18n.messages.stars_sell_payout_method_ukrainian_bank_card())
+    return str(i18n.messages.stars_sell_payout_method_ton_usdt())
 
 
 def _as_datetime_text(value: object) -> str:
@@ -475,6 +481,7 @@ async def handle_stars_sell_successful_payment(
                         stars_count=order.stars_count,
                         payout_amount=price_usd_for_cents(order.payout_amount_cents),
                         wallet=html.escape(order.payout_wallet),
+                        method=_payout_method_text(i18n=i18n, method=order.payout_method),
                         payout_available_at=payout_available_at,
                         hold_days_text=str(
                             i18n.messages.stars_sell_days(count=stars_sell_order_service.hold_days)
@@ -508,6 +515,7 @@ async def handle_stars_sell_successful_payment(
                         f"<tr><td>User</td><td><code>{order.user_id}</code></td></tr>"
                         f"<tr><td>Stars paid</td><td><code>{order.stars_count}</code></td></tr>"
                         f"<tr><th>Payout</th><td><mark>{price_usd_for_cents(order.payout_amount_cents)} USD</mark></td></tr>"
+                        f"<tr><td>Method</td><td><code>{html.escape(str(order.payout_method))}</code></td></tr>"
                         f"<tr><td>Wallet</td><td><code>{html.escape(order.payout_wallet)}</code></td></tr>"
                         f"<tr><td>Available after</td><td><code>{html.escape(payout_available_at)}</code></td></tr>"
                         "</table>"

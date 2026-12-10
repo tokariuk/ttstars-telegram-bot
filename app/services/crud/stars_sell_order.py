@@ -28,6 +28,8 @@ from app.utils.time import datetime_now
 StarsSellOrderResolutionReason = _StarsSellOrderResolutionReason
 
 _TON_ADDRESS_RE: Pattern[str] = re_compile(r"^(?:UQ|EQ)[A-Za-z0-9_-]{46}$")
+_UA_BANK_CARD_RE: Pattern[str] = re_compile(r"^\d{16}$")
+_UA_BANK_CARD_SEPARATOR_RE: Pattern[str] = re_compile(r"[\s-]+")
 
 
 class StarsSellOrderError(RuntimeError):
@@ -50,6 +52,56 @@ class NotReadyForPayoutError(StarsSellOrderError):
     def __init__(self, *, payout_available_at: datetime | None) -> None:
         self.payout_available_at = payout_available_at
         super().__init__("Sell order is not ready for payout yet.")
+
+
+def _passes_luhn(number: str) -> bool:
+    total = 0
+    for index, char in enumerate(reversed(number)):
+        digit = int(char)
+        if index % 2:
+            digit *= 2
+            if digit > 9:
+                digit -= 9
+        total += digit
+    return total % 10 == 0
+
+
+def detect_payout_method(value: str) -> Optional[StarsSellPayoutMethod]:
+    """Detect the payout method from a destination the user has entered."""
+
+    raw = (value or "").strip()
+    if not raw:
+        return None
+    card = _UA_BANK_CARD_SEPARATOR_RE.sub("", raw)
+    if _UA_BANK_CARD_RE.fullmatch(card):
+        return StarsSellPayoutMethod.UKRAINIAN_BANK_CARD
+    if _TON_ADDRESS_RE.fullmatch(raw):
+        return StarsSellPayoutMethod.TON_USDT
+    return None
+
+
+def normalize_payout_destination(
+    *,
+    payout_method: StarsSellPayoutMethod,
+    value: str,
+) -> str:
+    """Validate and normalize a payout destination for the chosen method."""
+
+    raw = (value or "").strip()
+    if not raw:
+        raise ValidationError("Payout destination is required.")
+    if payout_method == StarsSellPayoutMethod.UKRAINIAN_BANK_CARD:
+        card = _UA_BANK_CARD_SEPARATOR_RE.sub("", raw)
+        if not _UA_BANK_CARD_RE.fullmatch(card) or not _passes_luhn(card):
+            raise ValidationError(
+                "Payout destination must be a valid 16-digit Ukrainian bank card number."
+            )
+        return card
+    if payout_method == StarsSellPayoutMethod.TON_USDT:
+        if not _TON_ADDRESS_RE.fullmatch(raw):
+            raise ValidationError("Payout wallet must be a valid TON address.")
+        return raw
+    raise ValidationError(f"Unsupported payout method: {payout_method}.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,15 +165,6 @@ class StarsSellOrderService(CrudService):
             )
         return value
 
-    @staticmethod
-    def _normalize_payout_wallet(value: str) -> str:
-        wallet = (value or "").strip()
-        if not wallet:
-            raise ValidationError("Payout wallet is required.")
-        if not _TON_ADDRESS_RE.fullmatch(wallet):
-            raise ValidationError("Payout wallet must be a valid TON address.")
-        return wallet
-
     def _payout_amount_cents(self, *, stars_count: int) -> int:
         amount_cents = (Decimal(stars_count) * self.usd_per_star * Decimal("100")).quantize(
             Decimal("1"),
@@ -163,7 +206,10 @@ class StarsSellOrderService(CrudService):
         payout_method: StarsSellPayoutMethod = StarsSellPayoutMethod.TON_USDT,
     ) -> StarsSellOrderCreateResult:
         normalized_stars = self._validate_stars_count(stars_count)
-        normalized_wallet = self._normalize_payout_wallet(payout_wallet)
+        normalized_wallet = normalize_payout_destination(
+            payout_method=payout_method,
+            value=payout_wallet,
+        )
         payout_amount_cents = self._payout_amount_cents(stars_count=normalized_stars)
 
         def _same_pending_order(order: StarsSellOrder) -> bool:

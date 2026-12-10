@@ -5,6 +5,7 @@ from typing import cast
 from aiogram_dialog import DialogManager
 from aiogram_i18n import I18nContext
 
+from app.enums.stars_sell_order import StarsSellPayoutMethod
 from app.services.crud.stars_order import StarsOrderService
 from app.services.crud.stars_sell_order import StarsSellOrderService
 from app.services.crud.user import UserService
@@ -30,6 +31,7 @@ PROMO_BULK_MODE_KEY = "admin_promo_bulk_mode"
 PROMO_BULK_SELECTED_CODES_KEY = "admin_promo_bulk_selected_codes"
 STARS_SELL_COUNT_KEY = "admin_stars_sell_count"
 STARS_SELL_WALLET_KEY = "admin_stars_sell_wallet"
+STARS_SELL_PAYOUT_METHOD_KEY = "admin_stars_sell_payout_method"
 STARS_SELL_HISTORY_PAGE_KEY = "admin_stars_sell_history_page"
 STARS_SELL_HISTORY_SELECTED_ORDER_ID_KEY = "admin_stars_sell_history_selected_order_id"
 STARS_SELL_ADMIN_PAGE_KEY = "admin_stars_sell_admin_page"
@@ -197,6 +199,27 @@ def set_stars_sell_wallet(dialog_manager: DialogManager, wallet: str | None) -> 
     set_stripped_string(dialog_manager.dialog_data, STARS_SELL_WALLET_KEY, wallet)
 
 
+def stars_sell_payout_method(dialog_manager: DialogManager) -> StarsSellPayoutMethod | None:
+    raw = read_stripped_string(dialog_manager.dialog_data, STARS_SELL_PAYOUT_METHOD_KEY)
+    if raw is None:
+        return None
+    try:
+        return StarsSellPayoutMethod(raw)
+    except ValueError:
+        return None
+
+
+def set_stars_sell_payout_method(
+    dialog_manager: DialogManager,
+    method: StarsSellPayoutMethod | None,
+) -> None:
+    set_stripped_string(
+        dialog_manager.dialog_data,
+        STARS_SELL_PAYOUT_METHOD_KEY,
+        method.value if method is not None else None,
+    )
+
+
 def stars_sell_history_page(dialog_manager: DialogManager) -> int:
     return read_non_negative_int(dialog_manager.dialog_data, STARS_SELL_HISTORY_PAGE_KEY)
 
@@ -228,6 +251,7 @@ def clear_stars_sell_draft(dialog_manager: DialogManager) -> None:
         dialog_manager.dialog_data,
         STARS_SELL_COUNT_KEY,
         STARS_SELL_WALLET_KEY,
+        STARS_SELL_PAYOUT_METHOD_KEY,
         STARS_SELL_HISTORY_SELECTED_ORDER_ID_KEY,
     )
 

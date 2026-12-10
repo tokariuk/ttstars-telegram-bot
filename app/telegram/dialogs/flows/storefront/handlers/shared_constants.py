@@ -27,6 +27,7 @@ CHECKS_CREATE_CLAIM_USERNAME_KEY: Final[str] = "checks_create_claim_username"
 CHECKS_CREATE_CLAIM_PASSWORD_KEY: Final[str] = "checks_create_claim_password"
 STARS_SELL_COUNT_KEY: Final[str] = "stars_sell_count"
 STARS_SELL_WALLET_KEY: Final[str] = "stars_sell_wallet"
+STARS_SELL_PAYOUT_METHOD_KEY: Final[str] = "stars_sell_payout_method"
 STARS_SELL_HISTORY_PAGE_KEY: Final[str] = "stars_sell_history_page"
 STARS_SELL_HISTORY_SELECTED_ORDER_ID_KEY: Final[str] = "stars_sell_history_selected_order_id"
 

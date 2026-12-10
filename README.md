@@ -5,7 +5,7 @@
 
 Telegram bot and Mini App API for selling Telegram Stars:
 - products: `stars`, `premium`, balance top-ups (`topup`)
-- resale: users can sell Stars back and receive the payout on their balance
+- resale: users can sell Stars back and receive the payout on a TON wallet or a Ukrainian bank card
 - payment methods: `CryptoBot`, `TON Pay`, `Platega`, `Monobank` (UAH card transfer), `xRocket Pay`, `LZT Market`, `Heleket`
 - delivery: automated purchase via Fragment wallet flow (`bohd4nx/FragmentAPI` approach)
 - balance: user balance with pay-from-balance flow and auto-refund on delivery failure

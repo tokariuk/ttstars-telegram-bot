@@ -30,11 +30,11 @@ messages-admin_stars_sell_stars_screen =
 messages-admin_stars_sell_wallet_screen =
     <blockquote><b><tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> Stars Sale · Step 2/3</b></blockquote>
 
-    Enter your TON wallet (USDT) for payout.
+    Enter your TON wallet (USDT) or a Ukrainian bank card number for payout.
 
     • Stars: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
     • Payout: <code>{ $payout_amount } USD</code>
-    • Current wallet: <code>{ $wallet }</code>
+    • Current destination: <code>{ $wallet }</code>
 
 messages-admin_stars_sell_payment_screen =
     <blockquote><b><tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> Stars Sale · Step 3/3</b></blockquote>
@@ -43,7 +43,8 @@ messages-admin_stars_sell_payment_screen =
 
     • Stars: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
     • Payout: <code>{ $payout_amount } USD</code>
-    • Wallet: <code>{ $wallet }</code>
+    • Method: <code>{ $method }</code>
+    • Destination: <code>{ $wallet }</code>
     • Hold: <code>{ $hold_days_text }</code>
     • Telegram invoice amount: <code>{ $invoice_stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
 
@@ -67,7 +68,7 @@ messages-admin_stars_sell_history_detail_screen =
     • Status: <code>{ $status }</code>
     • Stars: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
     • Payout: <code>{ $payout_amount } USD</code>
-    • Wallet: <code>{ $wallet }</code>
+    • Destination: <code>{ $wallet }</code>
     • Invoice amount: <code>{ $invoice_stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
 
     <b>Timeline:</b>
@@ -107,7 +108,7 @@ messages-admin_stars_sell_admin_detail_screen =
     • Status: <code>{ $status }</code>
     • Stars: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
     • Payout: <code>{ $payout_amount } USD</code>
-    • Wallet: <code>{ $wallet }</code>
+    • Destination: <code>{ $wallet }</code>
     • Invoice amount: <code>{ $invoice_stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
 
     <b>Timeline:</b>
@@ -134,6 +135,9 @@ messages-admin_stars_sell_status_rejected = rejected
 messages-admin_stars_sell_status_refunded = rejected
 messages-admin_stars_sell_status_failed = failed
 
+messages-admin_stars_sell_payout_method_ton_usdt = TON (USDT)
+messages-admin_stars_sell_payout_method_ukrainian_bank_card = Ukrainian bank card
+
 messages-admin_stars_sell_reason_replaced_by_new_request = replaced by a new request
 messages-admin_stars_sell_reason_user_request = user request
 messages-admin_stars_sell_reason_invalid_payout_wallet = invalid payout wallet
@@ -153,9 +157,9 @@ messages-admin_stars_sell_admin_item_button = #{ $order_id } · #{ $user_id } ·
 
 messages-admin_stars_sell_stars_invalid = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Enter a positive integer (stars count).</blockquote>
 messages-admin_stars_sell_stars_out_of_range = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Stars count must be between <code>{ $min_stars }</code> and <code>{ $max_stars }</code>.</blockquote>
-messages-admin_stars_sell_wallet_invalid = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Invalid TON wallet. Use <code>UQ...</code> or <code>EQ...</code> format.</blockquote>
+messages-admin_stars_sell_wallet_invalid = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Could not recognize the payout details. Enter a TON wallet (<code>UQ...</code>/<code>EQ...</code>) or a 16-digit Ukrainian bank card number.</blockquote>
 messages-admin_stars_sell_stars_missing = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Set stars count first.</blockquote>
-messages-admin_stars_sell_wallet_missing = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Set payout wallet first.</blockquote>
+messages-admin_stars_sell_wallet_missing = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Set a payout wallet or card first.</blockquote>
 messages-admin_stars_sell_order_create_failed = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Failed to create sale request. Try again later.</blockquote>
 messages-admin_stars_sell_invoice_send_failed = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Failed to send invoice. Try again.</blockquote>
 messages-admin_stars_sell_invoice_sent = <blockquote><tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Stars invoice sent. Request: <code>{ $order_id }</code>.</blockquote>
@@ -181,6 +185,7 @@ messages-admin_stars_sell_payment_confirmed =
     • Request: <code>{ $order_id }</code>
     • Paid: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
     • Payout: <code>{ $payout_amount } USD</code>
-    • Wallet: <code>{ $wallet }</code>
+    • Method: <code>{ $method }</code>
+    • Destination: <code>{ $wallet }</code>
     • Manual payout available after: <code>{ $payout_available_at }</code>
     • Hold: <code>{ $hold_days_text }</code>

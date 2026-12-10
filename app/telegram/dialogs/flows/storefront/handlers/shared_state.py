@@ -5,6 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from aiogram_dialog import DialogManager
 
+from app.enums.stars_sell_order import StarsSellPayoutMethod
 from app.stars import (
     get_premium_pack,
     get_stars_pack,
@@ -42,6 +43,7 @@ from .shared_constants import (
     STARS_SELL_COUNT_KEY,
     STARS_SELL_HISTORY_PAGE_KEY,
     STARS_SELL_HISTORY_SELECTED_ORDER_ID_KEY,
+    STARS_SELL_PAYOUT_METHOD_KEY,
     STARS_SELL_WALLET_KEY,
     TOPUP_AMOUNT_CENTS_KEY,
 )
@@ -195,6 +197,27 @@ def set_stars_sell_wallet(dialog_manager: DialogManager, wallet: str | None) -> 
     set_stripped_string(dialog_manager.dialog_data, STARS_SELL_WALLET_KEY, wallet)
 
 
+def stars_sell_payout_method(dialog_manager: DialogManager) -> StarsSellPayoutMethod | None:
+    raw = read_stripped_string(dialog_manager.dialog_data, STARS_SELL_PAYOUT_METHOD_KEY)
+    if raw is None:
+        return None
+    try:
+        return StarsSellPayoutMethod(raw)
+    except ValueError:
+        return None
+
+
+def set_stars_sell_payout_method(
+    dialog_manager: DialogManager,
+    method: StarsSellPayoutMethod | None,
+) -> None:
+    set_stripped_string(
+        dialog_manager.dialog_data,
+        STARS_SELL_PAYOUT_METHOD_KEY,
+        method.value if method is not None else None,
+    )
+
+
 def stars_sell_history_page(dialog_manager: DialogManager) -> int:
     return read_non_negative_int(dialog_manager.dialog_data, STARS_SELL_HISTORY_PAGE_KEY)
 
@@ -226,6 +249,7 @@ def clear_stars_sell_draft(dialog_manager: DialogManager) -> None:
         dialog_manager.dialog_data,
         STARS_SELL_COUNT_KEY,
         STARS_SELL_WALLET_KEY,
+        STARS_SELL_PAYOUT_METHOD_KEY,
         STARS_SELL_HISTORY_SELECTED_ORDER_ID_KEY,
     )
 

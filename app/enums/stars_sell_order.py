@@ -15,6 +15,7 @@ class StarsSellOrderStatus(StrEnum):
 
 class StarsSellPayoutMethod(StrEnum):
     TON_USDT = "ton_usdt"
+    UKRAINIAN_BANK_CARD = "ukrainian_bank_card"
 
 
 class StarsSellOrderResolutionReason(StrEnum):

@@ -6,7 +6,12 @@ from typing import Any, Final
 
 from aiogram_dialog import DialogManager
 
-from app.enums.stars_sell_order import StarsSellOrderResolutionReason, StarsSellOrderStatus
+from app.enums.stars_sell_order import (
+    StarsSellOrderResolutionReason,
+    StarsSellOrderStatus,
+    StarsSellPayoutMethod,
+)
+from app.services.crud.stars_sell_order import detect_payout_method
 from app.stars import price_usd_for_cents
 from app.telegram.dialogs.common import get_user
 from app.telegram.html import escape_text, safe_diagnostic
@@ -22,6 +27,7 @@ from ..handlers.shared import (
     stars_sell_history_page,
     stars_sell_history_selected_order_id,
     stars_sell_order_service,
+    stars_sell_payout_method,
     stars_sell_wallet,
 )
 from .common import admin_banner_url, consume_notice, with_notice
@@ -74,6 +80,17 @@ def _status_text_for_order(*, dialog_manager: DialogManager, order: Any) -> str:
         i18n_ctx = i18n(dialog_manager)
         return str(i18n_ctx.messages.admin_stars_sell_status_paid_hold_ready())
     return _status_text(dialog_manager=dialog_manager, status=order.status)
+
+
+def _payout_method_text(
+    *,
+    dialog_manager: DialogManager,
+    method: StarsSellPayoutMethod | None,
+) -> str:
+    i18n_ctx = i18n(dialog_manager)
+    if method == StarsSellPayoutMethod.UKRAINIAN_BANK_CARD:
+        return str(i18n_ctx.messages.admin_stars_sell_payout_method_ukrainian_bank_card())
+    return str(i18n_ctx.messages.admin_stars_sell_payout_method_ton_usdt())
 
 
 def _resolution_reason_text(
@@ -246,6 +263,7 @@ async def stars_sell_payment_getter(
     )
     wallet_text = escape_text(wallet) if wallet else "—"
     hold_days_text = str(i18n_ctx.messages.admin_stars_sell_days(count=quote.hold_days))
+    payout_method = stars_sell_payout_method(dialog_manager) or detect_payout_method(wallet or "")
 
     text = with_notice(
         text=str(
@@ -253,6 +271,7 @@ async def stars_sell_payment_getter(
                 stars_count=quote.stars_count,
                 payout_amount=price_usd_for_cents(quote.payout_amount_cents),
                 wallet=wallet_text,
+                method=_payout_method_text(dialog_manager=dialog_manager, method=payout_method),
                 hold_days_text=hold_days_text,
                 invoice_stars=quote.invoice_total_amount,
             )

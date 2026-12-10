@@ -25,7 +25,9 @@ messages-stars_sell_stars_screen =
 messages-stars_sell_wallet_screen =
     <blockquote><b><tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> Продаж Stars · Крок 2/3</b></blockquote>
 
-    Введи гаманець TON (USDT), куди отримаєш виплату.
+    Введи гаманець TON (USDT) або номер картки українського банку для виплати.
+
+    <blockquote>Номер картки — 16 цифр; пробіли та дефіси можна залишити.</blockquote>
 
 messages-stars_sell_payment_screen =
     <blockquote><b><tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> Продаж Stars · Крок 3/3</b></blockquote>
@@ -34,7 +36,8 @@ messages-stars_sell_payment_screen =
 
     • Кількість: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
     • До виплати: <code>{ $payout_amount } USD</code>
-    • Гаманець: <code>{ $wallet }</code>
+    • Спосіб: <code>{ $method }</code>
+    • Реквізити: <code>{ $wallet }</code>
     • Холд: <code>{ $hold_days_text }</code>
 
 messages-stars_sell_history_list_screen =
@@ -56,7 +59,8 @@ messages-stars_sell_history_detail_screen =
     • Статус: <code>{ $status }</code>
     • Кількість: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
     • До виплати: <code>{ $payout_amount } USD</code>
-    • Гаманець: <code>{ $wallet }</code>
+    • Спосіб: <code>{ $method }</code>
+    • Реквізити: <code>{ $wallet }</code>
     • Сума інвойсу: <code>{ $invoice_stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
 
     <blockquote expandable><b>Таймлайн</b>
@@ -82,14 +86,17 @@ messages-stars_sell_status_canceled = скасовано
 messages-stars_sell_status_rejected = відхилено
 messages-stars_sell_status_failed = помилка
 
+messages-stars_sell_payout_method_ton_usdt = TON (USDT)
+messages-stars_sell_payout_method_ukrainian_bank_card = Картка українського банку
+
 messages-stars_sell_history_page_indicator = { $current }/{ $total }
 messages-stars_sell_history_item_button = #{ $order_id } · { $status } · { $stars_count } Stars · { $payout_amount } USD
 
 messages-stars_sell_stars_invalid = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Введи ціле додатне число (кількість зірок).</blockquote>
 messages-stars_sell_stars_out_of_range = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Кількість зірок має бути в межах <code>{ $min_stars }</code>–<code>{ $max_stars }</code>.</blockquote>
-messages-stars_sell_wallet_invalid = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Некоректний TON-гаманець. Використай формат <code>UQ...</code> або <code>EQ...</code>.</blockquote>
+messages-stars_sell_wallet_invalid = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Не вдалося розпізнати реквізити. Вкажи гаманець TON (<code>UQ...</code>/<code>EQ...</code>) або 16-значний номер картки українського банку.</blockquote>
 messages-stars_sell_stars_missing = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Спочатку вкажи кількість зірок.</blockquote>
-messages-stars_sell_wallet_missing = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Спочатку вкажи гаманець для виплати.</blockquote>
+messages-stars_sell_wallet_missing = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Спочатку вкажи гаманець або картку для виплати.</blockquote>
 messages-stars_sell_order_create_failed = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Не вдалося створити заявку на продаж. Спробуй пізніше.</blockquote>
 messages-stars_sell_invoice_send_failed = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Не вдалося надіслати інвойс. Спробуй ще раз.</blockquote>
 messages-stars_sell_invoice_sent = <blockquote><tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Інвойс на оплату зірками надіслано. Заявка: <code>{ $order_id }</code>.</blockquote>
@@ -110,7 +117,8 @@ messages-stars_sell_payment_confirmed =
     <tr><td>Заявка</td><td><code>{ $order_id }</code></td></tr>
     <tr><td>Сплачено</td><td><code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji></td></tr>
     <tr><th>До виплати</th><td><mark>{ $payout_amount } USD</mark></td></tr>
-    <tr><td>Гаманець</td><td><code>{ $wallet }</code></td></tr>
+    <tr><td>Спосіб</td><td><code>{ $method }</code></td></tr>
+    <tr><td>Реквізити</td><td><code>{ $wallet }</code></td></tr>
     <tr><td>Доступно після</td><td><code>{ $payout_available_at }</code></td></tr>
     <tr><td>Холд</td><td><code>{ $hold_days_text }</code></td></tr>
     </table>

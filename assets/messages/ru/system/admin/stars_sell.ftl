@@ -32,11 +32,11 @@ messages-admin_stars_sell_stars_screen =
 messages-admin_stars_sell_wallet_screen =
     <blockquote><b><tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> Продажа звёзд · Шаг 2/3</b></blockquote>
 
-    Введи TON-кошелёк (USDT) для выплаты.
+    Введи TON-кошелёк (USDT) или номер карты украинского банка для выплаты.
 
     • Количество: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
     • К выплате: <code>{ $payout_amount } USD</code>
-    • Текущий кошелёк: <code>{ $wallet }</code>
+    • Текущие реквизиты: <code>{ $wallet }</code>
 
 messages-admin_stars_sell_payment_screen =
     <blockquote><b><tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> Продажа звёзд · Шаг 3/3</b></blockquote>
@@ -45,7 +45,8 @@ messages-admin_stars_sell_payment_screen =
 
     • Количество: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
     • К выплате: <code>{ $payout_amount } USD</code>
-    • Кошелёк: <code>{ $wallet }</code>
+    • Способ: <code>{ $method }</code>
+    • Реквизиты: <code>{ $wallet }</code>
     • Холд: <code>{ $hold_days_text }</code>
     • К оплате в Telegram: <code>{ $invoice_stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
 
@@ -69,7 +70,7 @@ messages-admin_stars_sell_history_detail_screen =
     • Статус: <code>{ $status }</code>
     • Количество: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
     • К выплате: <code>{ $payout_amount } USD</code>
-    • Кошелёк: <code>{ $wallet }</code>
+    • Реквизиты: <code>{ $wallet }</code>
     • Сумма инвойса: <code>{ $invoice_stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
 
     <b>Таймлайн:</b>
@@ -109,7 +110,7 @@ messages-admin_stars_sell_admin_detail_screen =
     • Статус: <code>{ $status }</code>
     • Количество: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
     • К выплате: <code>{ $payout_amount } USD</code>
-    • Кошелёк: <code>{ $wallet }</code>
+    • Реквизиты: <code>{ $wallet }</code>
     • Сумма инвойса: <code>{ $invoice_stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
 
     <b>Таймлайн:</b>
@@ -136,6 +137,9 @@ messages-admin_stars_sell_status_rejected = отклонено
 messages-admin_stars_sell_status_refunded = отклонено
 messages-admin_stars_sell_status_failed = ошибка
 
+messages-admin_stars_sell_payout_method_ton_usdt = TON (USDT)
+messages-admin_stars_sell_payout_method_ukrainian_bank_card = Карта украинского банка
+
 messages-admin_stars_sell_reason_replaced_by_new_request = заменено новой заявкой
 messages-admin_stars_sell_reason_user_request = запрос пользователя
 messages-admin_stars_sell_reason_invalid_payout_wallet = некорректный кошелёк выплаты
@@ -155,9 +159,9 @@ messages-admin_stars_sell_admin_item_button = #{ $order_id } · #{ $user_id } ·
 
 messages-admin_stars_sell_stars_invalid = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Введите целое положительное число (количество звёзд).</blockquote>
 messages-admin_stars_sell_stars_out_of_range = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Количество звёзд должно быть в диапазоне <code>{ $min_stars }</code>–<code>{ $max_stars }</code>.</blockquote>
-messages-admin_stars_sell_wallet_invalid = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Некорректный TON-кошелёк. Используйте формат <code>UQ...</code> или <code>EQ...</code>.</blockquote>
+messages-admin_stars_sell_wallet_invalid = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Не удалось распознать реквизиты. Укажите TON-кошелёк (<code>UQ...</code>/<code>EQ...</code>) или 16-значный номер карты украинского банка.</blockquote>
 messages-admin_stars_sell_stars_missing = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Сначала укажите количество звёзд.</blockquote>
-messages-admin_stars_sell_wallet_missing = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Сначала укажите кошелёк для выплаты.</blockquote>
+messages-admin_stars_sell_wallet_missing = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Сначала укажите кошелёк или карту для выплаты.</blockquote>
 messages-admin_stars_sell_order_create_failed = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Не удалось создать заявку на продажу. Попробуйте позже.</blockquote>
 messages-admin_stars_sell_invoice_send_failed = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Не удалось отправить инвойс. Попробуйте ещё раз.</blockquote>
 messages-admin_stars_sell_invoice_sent = <blockquote><tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Инвойс на оплату звёздами отправлен. Заявка: <code>{ $order_id }</code>.</blockquote>
@@ -183,6 +187,7 @@ messages-admin_stars_sell_payment_confirmed =
     • Заявка: <code>{ $order_id }</code>
     • Оплачено: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
     • К выплате: <code>{ $payout_amount } USD</code>
-    • Кошелёк: <code>{ $wallet }</code>
+    • Способ: <code>{ $method }</code>
+    • Реквизиты: <code>{ $wallet }</code>
     • Доступно для ручной выплаты после: <code>{ $payout_available_at }</code>
     • Холд: <code>{ $hold_days_text }</code>

@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-from re import Pattern
-from re import compile as re_compile
 
 from aiogram.enums.button_style import ButtonStyle
 from aiogram.types import (
@@ -16,6 +14,14 @@ from aiogram_dialog import DialogManager, ShowMode
 from aiogram_dialog.widgets.input import MessageInput
 from aiogram_dialog.widgets.kbd import Button
 
+from app.enums.stars_sell_order import StarsSellPayoutMethod
+from app.services.crud.stars_sell_order import (
+    ValidationError as SellValidationError,
+)
+from app.services.crud.stars_sell_order import (
+    detect_payout_method,
+    normalize_payout_destination,
+)
 from app.stars import price_usd_for_cents
 from app.telegram.dialogs.common import get_i18n, get_user
 from app.telegram.dialogs.common.premium_emoji import CLOSE_EMOJI_ID
@@ -25,22 +31,13 @@ from ..states import StorefrontSG
 from .shared import (
     set_notice,
     set_stars_sell_count,
+    set_stars_sell_payout_method,
     set_stars_sell_wallet,
     stars_sell_count,
     stars_sell_order_service,
+    stars_sell_payout_method,
     stars_sell_wallet,
 )
-
-_TON_ADDRESS_RE: Pattern[str] = re_compile(r"^(?:UQ|EQ)[A-Za-z0-9_-]{46}$")
-
-
-def _normalize_wallet(value: str) -> str | None:
-    wallet = value.strip()
-    if not wallet:
-        return None
-    if not _TON_ADDRESS_RE.fullmatch(wallet):
-        return None
-    return wallet
 
 
 async def handle_stars_sell_stars_input(
@@ -88,7 +85,17 @@ async def handle_stars_sell_wallet_input(
     dialog_manager: DialogManager,
 ) -> None:
     i18n = get_i18n(dialog_manager=dialog_manager)
-    normalized_wallet = _normalize_wallet((message.text or "").strip())
+    raw = (message.text or "").strip()
+    payout_method = detect_payout_method(raw)
+    normalized_wallet: str | None = None
+    if payout_method is not None:
+        try:
+            normalized_wallet = normalize_payout_destination(
+                payout_method=payout_method,
+                value=raw,
+            )
+        except SellValidationError:
+            normalized_wallet = None
     if normalized_wallet is None:
         set_notice(dialog_manager, str(i18n.messages.stars_sell_wallet_invalid()))
         await dialog_manager.switch_to(StorefrontSG.stars_sell_wallet, show_mode=ShowMode.EDIT)
@@ -97,6 +104,7 @@ async def handle_stars_sell_wallet_input(
         return
 
     set_stars_sell_wallet(dialog_manager, normalized_wallet)
+    set_stars_sell_payout_method(dialog_manager, payout_method)
     await dialog_manager.switch_to(StorefrontSG.stars_sell_payment, show_mode=ShowMode.EDIT)
     with contextlib.suppress(Exception):
         await message.delete()
@@ -127,11 +135,16 @@ async def send_stars_sell_invoice(
             await callback.answer()
         return
 
+    payout_method = stars_sell_payout_method(dialog_manager) or detect_payout_method(wallet)
+    if payout_method is None:
+        payout_method = StarsSellPayoutMethod.TON_USDT
+
     try:
         create_result = await service.create_or_refresh_pending_order(
             user_id=user.id,
             stars_count=selected_count,
             payout_wallet=wallet,
+            payout_method=payout_method,
         )
         order = create_result.order
     except Exception:

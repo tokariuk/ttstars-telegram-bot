@@ -37,8 +37,20 @@ class SellQuoteResponse(PydanticModel):
 
 class CreateSellOrderRequest(PydanticModel):
     stars_count: int = Field(ge=1)
-    payout_wallet: str = Field(min_length=4, max_length=128)
-    payout_method: StarsSellPayoutMethod = StarsSellPayoutMethod.TON_USDT
+    payout_wallet: str = Field(
+        min_length=4,
+        max_length=128,
+        description=(
+            "Payout destination for the selected method: a TON address "
+            "(UQ.../EQ...) for `ton_usdt` or a 16-digit Ukrainian bank card "
+            "number for `ukrainian_bank_card`. Spaces and dashes in card "
+            "numbers are ignored."
+        ),
+    )
+    payout_method: StarsSellPayoutMethod = Field(
+        default=StarsSellPayoutMethod.TON_USDT,
+        description="Payout method: `ton_usdt` or `ukrainian_bank_card`.",
+    )
 
 
 class SellOrderResponse(PydanticModel):

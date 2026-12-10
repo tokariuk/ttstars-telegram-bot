@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from typing import Callable
 from unittest.mock import AsyncMock, patch
 
-from app.enums.stars_sell_order import StarsSellOrderStatus
+from app.enums.stars_sell_order import StarsSellOrderStatus, StarsSellPayoutMethod
 from app.telegram.dialogs.flows.admin.getters import stars_sell as getters
 
 
@@ -37,6 +37,7 @@ class AdminStarsSellGetterTests(unittest.IsolatedAsyncioTestCase):
             stars_count=500,
             payout_amount_cents=725,
             payout_wallet="wallet",
+            payout_method=StarsSellPayoutMethod.TON_USDT,
             invoice_total_amount=510,
             invoice_payload="payload",
             paid_stars_amount=510,
