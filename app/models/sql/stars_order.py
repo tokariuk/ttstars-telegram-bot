@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.enums.stars_order import StarsOrderProductType, StarsOrderStatus, StarsPaymentProvider
@@ -117,6 +118,11 @@ class StarsOrder(Base, TimestampMixin):
     provider_invoice_id: Mapped[Optional[Int64]] = mapped_column(nullable=True)
     provider_reference: Mapped[Optional[str]] = mapped_column(String(length=128), nullable=True)
     provider_amount_minor: Mapped[Optional[Int64]] = mapped_column(nullable=True)
+    # FX snapshot taken when the invoice was created. Never re-derived later:
+    # refunds, reconciliation and support must see the rate the user was charged.
+    fx_rate: Mapped[Optional[Decimal]] = mapped_column(Numeric(18, 8), nullable=True)
+    fx_rate_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    fx_rate_source: Mapped[Optional[str]] = mapped_column(String(length=16), nullable=True)
     provider_status: Mapped[Optional[str]] = mapped_column(String(length=64), nullable=True)
     checkout_url: Mapped[Optional[str]] = mapped_column(nullable=True)
     checkout_message_id: Mapped[Optional[Int64]] = mapped_column(nullable=True)

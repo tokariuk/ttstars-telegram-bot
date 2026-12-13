@@ -21,6 +21,7 @@ from app.models.config import AppConfig
 from app.models.dto.balance_topup import BalanceTopupDto
 from app.models.dto.stars_order import StarsOrderDto
 from app.models.sql.stars_order import StarsOrder
+from app.money import ProviderAmountQuote
 from app.services.crud.base import CrudService
 from app.services.crud.stars_order_support import (
     apply_referral_rewards as apply_referral_rewards_support,
@@ -1151,6 +1152,27 @@ end
 
     def provider_currency(self, *, provider: StarsPaymentProvider) -> str:
         return self._provider_currency(provider=provider)
+
+    async def preview_provider_amount(
+        self,
+        *,
+        provider: StarsPaymentProvider,
+        amount_cents: int,
+    ) -> ProviderAmountQuote | None:
+        """Return the local-currency amount a fiat provider will charge.
+
+        Crypto providers price in their own assets and return ``None``; the
+        canonical USD amount stays authoritative for them.
+        """
+
+        if amount_cents <= 0:
+            return None
+        amount_usd = price_usd_for_cents(amount_cents)
+        if provider == StarsPaymentProvider.MONOBANK_PAY:
+            return await self.monobank_pay_service.preview_amount(amount_usd=amount_usd)
+        if provider == StarsPaymentProvider.PLATEGA_PAY:
+            return await self.platega_pay_service.preview_amount(amount_usd=amount_usd)
+        return None
 
     def provider_supports_payment_amount(
         self,

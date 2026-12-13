@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Optional
 
 from app.enums.stars_order import StarsOrderProductType, StarsOrderStatus, StarsPaymentProvider
@@ -26,6 +27,9 @@ class StarsOrderDto(ActiveRecordModel):
     provider_invoice_id: Optional[int] = None
     provider_reference: Optional[str] = None
     provider_amount_minor: Optional[int] = None
+    fx_rate: Optional[Decimal] = None
+    fx_rate_at: Optional[datetime] = None
+    fx_rate_source: Optional[str] = None
     provider_status: Optional[str] = None
     checkout_url: Optional[str] = None
     checkout_message_id: Optional[int] = None

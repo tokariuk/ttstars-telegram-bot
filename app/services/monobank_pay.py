@@ -7,6 +7,7 @@ import re
 import secrets
 import time
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -14,7 +15,9 @@ from urllib.request import Request, urlopen
 
 from aiohttp import ClientSession, ClientTimeout
 
+from app.money import ProviderAmountQuote, to_minor_units
 from app.services.parsing import extract_optional_string
+from app.utils.time import datetime_now
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +36,9 @@ class MonobankInvoice:
     amount_minor: int
     currency: str
     status: str
+    fx_rate: Decimal | None = None
+    fx_rate_at: datetime | None = None
+    fx_rate_source: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,7 +99,7 @@ class MonobankPayService:
         rate_cache_ttl_seconds: int = 900,
         statement_window_seconds: int = 86_400,
         statement_min_interval_seconds: int = 60,
-        amount_tolerance_percent: str = "2",
+        amount_tolerance_percent: str = "0",
         round_amount_to_whole: bool = True,
         trust_webhook: bool = True,
     ) -> None:
@@ -117,7 +123,7 @@ class MonobankPayService:
             Decimal("50"),
             self._parse_non_negative_decimal(
                 amount_tolerance_percent,
-                default="2",
+                default="0",
             ),
         )
         self.round_amount_to_whole = bool(round_amount_to_whole)
@@ -130,35 +136,56 @@ class MonobankPayService:
         self._statement_fetched_at = 0.0
         self._statement_lock = asyncio.Lock()
         self._rate_cache: tuple[Decimal, float] | None = None
+        self._rate_fetched_at: datetime | None = None
 
     @property
     def configured(self) -> bool:
         return bool(self.token and self.jar_send_id and self.base_url and self.send_base_url)
 
-    async def create_invoice(self, *, amount_usd: str) -> MonobankInvoice:
-        """Build a jar payment link with a prefilled amount and order code."""
+    async def preview_amount(self, *, amount_usd: str) -> ProviderAmountQuote:
+        """Resolve the exact UAH amount the jar link will request.
+
+        The effective rate (including the configured markup) is returned so the
+        caller can persist it on the order. Rounding always goes up: charging a
+        fraction of a hryvnia less than the USD price would be a loss.
+        """
 
         if not self.configured:
             raise RuntimeError("Monobank Pay service is not configured.")
 
         usd_amount = self._parse_positive_decimal(amount_usd, label="Monobank amount")
-        rate = await self._get_usd_to_uah_rate()
+        rate, rate_source, rate_at = await self._get_usd_to_uah_rate_details()
         uah_amount = usd_amount * rate
         if self.round_amount_to_whole:
             uah_amount = uah_amount.quantize(Decimal("1"), rounding=ROUND_CEILING)
         else:
-            uah_amount = uah_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            uah_amount = uah_amount.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
         if uah_amount <= 0:
             raise RuntimeError("Monobank payment amount must be positive.")
 
-        amount_minor = int((uah_amount * Decimal("100")).to_integral_value(rounding=ROUND_HALF_UP))
+        return ProviderAmountQuote(
+            currency="UAH",
+            amount_major=uah_amount,
+            amount_minor=to_minor_units(uah_amount, "UAH", rounding=ROUND_CEILING),
+            fx_rate=rate,
+            fx_rate_at=rate_at,
+            fx_rate_source=rate_source,
+        )
+
+    async def create_invoice(self, *, amount_usd: str) -> MonobankInvoice:
+        """Build a jar payment link with a prefilled amount and order code."""
+
+        quote = await self.preview_amount(amount_usd=amount_usd)
         code = self.generate_code()
         return MonobankInvoice(
             code=code,
-            pay_url=self.build_pay_url(amount_minor=amount_minor, code=code),
-            amount_minor=amount_minor,
-            currency="UAH",
+            pay_url=self.build_pay_url(amount_minor=quote.amount_minor, code=code),
+            amount_minor=quote.amount_minor,
+            currency=quote.currency,
             status="pending",
+            fx_rate=quote.fx_rate,
+            fx_rate_at=quote.fx_rate_at,
+            fx_rate_source=quote.fx_rate_source,
         )
 
     async def get_transfer_status(
@@ -445,20 +472,21 @@ class MonobankPayService:
         except Exception as error:
             raise _MonobankApiError(f"{path} request failed: {error}") from error
 
-    async def _get_usd_to_uah_rate(self) -> Decimal:
+    async def _get_usd_to_uah_rate_details(self) -> tuple[Decimal, str, datetime | None]:
         if self.usd_to_uah_rate is not None:
-            return self.usd_to_uah_rate
+            return self.usd_to_uah_rate, "config", None
 
         now = time.monotonic()
         if self._rate_cache is not None:
             cached_rate, cached_until = self._rate_cache
             if now < cached_until:
-                return cached_rate
+                return cached_rate, "public_api", self._rate_fetched_at
 
         base_rate = await asyncio.to_thread(self._fetch_public_usd_to_uah_rate)
         rate = base_rate * (Decimal("1") + self.rate_markup_percent / Decimal("100"))
         self._rate_cache = (rate, now + self.rate_cache_ttl_seconds)
-        return rate
+        self._rate_fetched_at = datetime_now()
+        return rate, "public_api", self._rate_fetched_at
 
     @staticmethod
     def _fetch_public_usd_to_uah_rate() -> Decimal:

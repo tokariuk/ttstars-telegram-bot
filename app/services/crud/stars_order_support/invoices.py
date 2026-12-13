@@ -100,6 +100,9 @@ async def create_and_attach_invoice(
             payment_payload=platega_invoice.payment_payload,
             provider_reference=platega_invoice.transaction_id,
             provider_amount_minor=platega_invoice.amount_minor,
+            fx_rate=platega_invoice.fx_rate,
+            fx_rate_at=platega_invoice.fx_rate_at,
+            fx_rate_source=platega_invoice.fx_rate_source,
             checkout_url=platega_invoice.pay_url,
             provider_status=platega_invoice.status,
         )
@@ -112,6 +115,9 @@ async def create_and_attach_invoice(
             status=StarsOrderStatus.PENDING_PAYMENT,
             payment_payload=monobank_invoice.code,
             provider_amount_minor=monobank_invoice.amount_minor,
+            fx_rate=monobank_invoice.fx_rate,
+            fx_rate_at=monobank_invoice.fx_rate_at,
+            fx_rate_source=monobank_invoice.fx_rate_source,
             checkout_url=monobank_invoice.pay_url,
             provider_status=monobank_invoice.status,
         )

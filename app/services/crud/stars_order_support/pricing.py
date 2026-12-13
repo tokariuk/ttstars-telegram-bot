@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from app.enums.stars_order import StarsPaymentProvider
+from app.money import fiat_minor_exponent, to_minor_units
 
 _PAYMENT_FEE_ON_TOP_PROVIDERS = {
     StarsPaymentProvider.PLATEGA_PAY,
@@ -87,6 +88,36 @@ def build_checkout_pricing(
         customer_total_cents=int((customer_total * Decimal("100")).quantize(Decimal("1"))),
         fee_percent_text=format_percent(fee_percent),
     )
+
+
+def payment_fee_is_on_top(provider: StarsPaymentProvider) -> bool:
+    """Whether the payment fee is charged to the payer on top of the invoice."""
+
+    return provider in _PAYMENT_FEE_ON_TOP_PROVIDERS
+
+
+def payer_total_minor(
+    *,
+    provider: StarsPaymentProvider,
+    customer_total_cents: int,
+    currency: str,
+    fx_rate: Decimal | None,
+    provider_amount_minor: int | None,
+) -> int | None:
+    """The amount the payer ends up sending, in local minor units.
+
+    Providers whose fee is added on top charge more than the invoice amount, so
+    the payer total is the customer total converted at the stored rate. Providers
+    that charge the invoice amount use the exact amount already requested.
+    Returns ``None`` when no FX snapshot exists or the currency is not fiat.
+    """
+
+    if fx_rate is None or fiat_minor_exponent(currency) is None:
+        return None
+    if payment_fee_is_on_top(provider) or provider_amount_minor is None:
+        amount_major = (Decimal(customer_total_cents) / Decimal("100")) * fx_rate
+        return to_minor_units(amount_major, currency)
+    return int(provider_amount_minor)
 
 
 def display_fee_percent(

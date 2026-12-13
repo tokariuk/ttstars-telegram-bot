@@ -4,12 +4,15 @@ import asyncio
 import json
 import time
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from datetime import datetime
+from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from app.money import ProviderAmountQuote, fiat_minor_exponent, to_minor_units
 from app.services.parsing import extract_optional_string
+from app.utils.time import datetime_now
 from app.vendor.platega_sdk import Platega, PlategaAPIError, PlategaCallback
 
 _FIAT_RATE_API_URL = "https://open.er-api.com/v6/latest/USD"
@@ -32,6 +35,9 @@ class PlategaInvoice:
     status: str
     amount_minor: int
     currency: str
+    fx_rate: Decimal | None = None
+    fx_rate_at: datetime | None = None
+    fx_rate_source: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,11 +82,42 @@ class PlategaPayService:
             label="Platega USD rate",
         )
         self._rate_cache: dict[str, tuple[Decimal, float]] = {}
+        self._rate_fetched_at: dict[str, datetime] = {}
 
     @property
     def configured(self) -> bool:
         return bool(
             self.merchant_id and self.secret_key and self.base_url and self.payment_method > 0
+        )
+
+    async def preview_amount(self, *, amount_usd: str) -> ProviderAmountQuote:
+        """Resolve the amount the provider will charge, plus the FX rate used."""
+
+        if not self.configured:
+            raise RuntimeError("Platega service is not configured.")
+
+        usd_amount = self._parse_positive_decimal(amount_usd, label="Platega amount")
+        if self.currency in {"USD", "USDT"}:
+            provider_amount = usd_amount.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+            rate, rate_source, rate_at = Decimal("1"), "identity", None
+        else:
+            rate, rate_source, rate_at = await self._get_usd_to_currency_rate_details(
+                currency=self.currency
+            )
+            provider_amount = (usd_amount * rate).quantize(
+                Decimal("0.01"),
+                rounding=ROUND_CEILING,
+            )
+        if provider_amount <= 0:
+            raise RuntimeError("Platega payment amount must be positive.")
+
+        return ProviderAmountQuote(
+            currency=self.currency,
+            amount_major=provider_amount,
+            amount_minor=self._to_minor_units(provider_amount),
+            fx_rate=rate,
+            fx_rate_at=rate_at,
+            fx_rate_source=rate_source,
         )
 
     async def create_invoice(
@@ -96,9 +133,9 @@ class PlategaPayService:
         payload = payment_payload.strip()
         if not payload:
             raise RuntimeError("Platega payment payload is empty.")
-        usd_amount = self._parse_positive_decimal(amount_usd, label="Platega amount")
-        provider_amount = await self._convert_usd_to_provider_amount(usd_amount=usd_amount)
-        amount_minor = self._to_minor_units(provider_amount)
+        quote = await self.preview_amount(amount_usd=amount_usd)
+        provider_amount = quote.amount_major
+        amount_minor = quote.amount_minor
         client = self._build_client()
         description_normalized = description.strip()[:250]
 
@@ -131,7 +168,10 @@ class PlategaPayService:
             pay_url=pay_url,
             status=status,
             amount_minor=amount_minor,
-            currency=self.currency,
+            currency=quote.currency,
+            fx_rate=quote.fx_rate,
+            fx_rate_at=quote.fx_rate_at,
+            fx_rate_source=quote.fx_rate_source,
         )
 
     async def get_invoice_status(self, *, transaction_id: str) -> PlategaInvoiceStatus:
@@ -195,29 +235,29 @@ class PlategaPayService:
             is_terminal=is_terminal,
         )
 
-    async def _convert_usd_to_provider_amount(self, *, usd_amount: Decimal) -> Decimal:
-        if self.currency in {"USD", "USDT"}:
-            return usd_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-        rate = await self._get_usd_to_currency_rate(currency=self.currency)
-        converted = usd_amount * rate
-        return converted.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-    async def _get_usd_to_currency_rate(self, *, currency: str) -> Decimal:
+    async def _get_usd_to_currency_rate_details(
+        self,
+        *,
+        currency: str,
+    ) -> tuple[Decimal, str, datetime | None]:
         normalized_currency = currency.strip().upper()
         if not normalized_currency:
             raise RuntimeError("Platega currency is empty.")
         if normalized_currency in {"USD", "USDT"}:
-            return Decimal("1")
+            return Decimal("1"), "identity", None
         if self.usd_to_currency_rate is not None:
-            return self.usd_to_currency_rate
+            return self.usd_to_currency_rate, "config", None
 
         now = time.monotonic()
         cached = self._rate_cache.get(normalized_currency)
         if cached is not None:
             cached_rate, cached_until = cached
             if now < cached_until:
-                return cached_rate
+                return (
+                    cached_rate,
+                    "public_api",
+                    self._rate_fetched_at.get(normalized_currency),
+                )
 
         rate = await asyncio.to_thread(
             self._fetch_public_usd_to_currency_rate,
@@ -227,7 +267,8 @@ class PlategaPayService:
             rate,
             now + _FIAT_RATE_CACHE_TTL_SECONDS,
         )
-        return rate
+        self._rate_fetched_at[normalized_currency] = datetime_now()
+        return rate, "public_api", self._rate_fetched_at[normalized_currency]
 
     @staticmethod
     def _fetch_public_usd_to_currency_rate(currency: str) -> Decimal:
@@ -303,6 +344,7 @@ class PlategaPayService:
             return None
         return PlategaPayService._parse_positive_decimal(value, label=label)
 
-    @staticmethod
-    def _to_minor_units(value: Decimal) -> int:
-        return int((value * Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    def _to_minor_units(self, value: Decimal) -> int:
+        if fiat_minor_exponent(self.currency) is not None:
+            return to_minor_units(value, self.currency, rounding=ROUND_CEILING)
+        return int((value * Decimal("100")).quantize(Decimal("1"), rounding=ROUND_CEILING))
