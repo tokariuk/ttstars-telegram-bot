@@ -187,6 +187,7 @@ def inline_check_message_text(
                 image_url=escape_attribute(image_url),
                 stars=check.stars_count,
                 amount=price_usd_for_cents(check.amount_cents),
+                currency="USD",
             )
         )
     return str(
@@ -194,6 +195,7 @@ def inline_check_message_text(
             image_url=escape_attribute(image_url),
             stars=check.stars_count,
             amount=price_usd_for_cents(check.amount_cents),
+            currency="USD",
             target=username(check.claim_username),
         )
     )
@@ -263,6 +265,7 @@ def creator_claim_text(
                 claimer=escape_text(claimer),
                 stars=check.stars_count,
                 amount=amount_usd,
+                currency="USD",
             )
         )
 

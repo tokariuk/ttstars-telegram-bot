@@ -17,9 +17,9 @@ messages-premium_payment_screen =
 
     <b>Отримувач:</b> <code>{ $recipient }</code>
     <b>Пакет:</b> <code>{ $months }</code> міс.
-    <b>Сума:</b> <code>{ $amount } USD</code>
+    <b>Сума:</b> <code>{ $amount } { $currency }</code>
 
-    <b>Баланс:</b> <code>{ $balance } USD</code>
+    <b>Баланс:</b> <code>{ $balance } { $currency }</code>
 
 messages-premium_plan_invalid =
     <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Доступні тарифи: <b>3</b>, <b>6</b> або <b>12</b> місяців.</blockquote>

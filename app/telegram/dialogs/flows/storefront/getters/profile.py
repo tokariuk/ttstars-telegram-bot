@@ -4,15 +4,16 @@ from typing import Any
 
 from aiogram_dialog import DialogManager
 
+from app.money import resolve_display_currency
 from app.services.crud.stars_order import StarsOrderService
 from app.services.crud.user import UserService
+from app.services.display_money import display_money_for_user
 
 from .common import (
     banner_url,
     consume_notice,
     current_user,
     get_i18n,
-    price_usd_for_cents,
 )
 
 
@@ -21,15 +22,17 @@ async def profile_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, A
     user = await current_user(dialog_manager=dialog_manager)
     stars_order_service: StarsOrderService = dialog_manager.middleware_data["stars_order_service"]
     stats = await stars_order_service.profile_stats(user_id=user.id)
+    money = await display_money_for_user(stars_order_service=stars_order_service, user=user)
     text = str(
         i18n.messages.profile_screen(
             user_id=user.id,
-            balance=price_usd_for_cents(user.balance_cents),
-            referral_balance=price_usd_for_cents(user.referral_balance_cents),
+            balance=money.format(user.balance_cents),
+            referral_balance=money.format(user.referral_balance_cents),
             total_stars=stats.total_stars_purchased,
             total_premiums=stats.total_premiums_purchased,
-            total_stars_usd=price_usd_for_cents(stats.total_stars_amount_cents),
-            total_premiums_usd=price_usd_for_cents(stats.total_premiums_amount_cents),
+            total_stars_usd=money.format(stats.total_stars_amount_cents),
+            total_premiums_usd=money.format(stats.total_premiums_amount_cents),
+            currency=money.currency,
         )
     )
     notice = consume_notice(dialog_manager)
@@ -43,7 +46,26 @@ async def profile_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, A
         "promo_button_text": i18n.buttons.activate_promo(),
         "referrals_button_text": i18n.buttons.referrals(),
         "topup_button_text": i18n.buttons.topup_balance(),
+        "currency_button_text": i18n.buttons.currency(),
         "back_button_text": i18n.buttons.back_to_menu(),
+    }
+
+
+async def currency_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
+    i18n = get_i18n(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
+    current = resolve_display_currency(currency=user.currency, language=user.language)
+    text = str(i18n.messages.currency_screen(currency=current))
+    notice = consume_notice(dialog_manager)
+    if notice:
+        text = f"{text}\n\n{notice}"
+    return {
+        "text": text,
+        "banner_url": banner_url(dialog_manager, "profile"),
+        "currency_usd_text": i18n.buttons.currency_usd(),
+        "currency_uah_text": i18n.buttons.currency_uah(),
+        "currency_rub_text": i18n.buttons.currency_rub(),
+        "back_button_text": i18n.buttons.back_to_profile(),
     }
 
 
@@ -70,6 +92,7 @@ async def promo_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any
 
 
 __all__ = [
+    "currency_getter",
     "profile_getter",
     "promo_getter",
 ]

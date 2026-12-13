@@ -12,6 +12,7 @@ from .profile_checks import (
     checks_list_window,
     checks_settings_window,
 )
+from .profile_currency import profile_currency_window
 from .profile_history import history_details_window, history_window
 from .profile_main import profile_window
 from .profile_promo import promo_window
@@ -38,6 +39,7 @@ __all__ = [
     "history_details_window",
     "history_window",
     "profile_window",
+    "profile_currency_window",
     "promo_window",
     "referral_details_window",
     "referral_list_window",

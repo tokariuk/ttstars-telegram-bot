@@ -8,14 +8,14 @@ from aiogram_dialog import DialogManager, ShowMode
 from aiogram_dialog.widgets.input import MessageInput
 from aiogram_dialog.widgets.kbd import Button
 
+from app.services.display_money import display_money_for_user
 from app.stars import (
     get_premium_pack,
     get_stars_pack,
     normalize_recipient_username,
     parse_stars_count,
-    price_usd_for_cents,
 )
-from app.telegram.dialogs.common import get_i18n
+from app.telegram.dialogs.common import get_i18n, get_user
 
 from ..states import StorefrontSG
 from .shared import (
@@ -182,14 +182,18 @@ async def handle_topup_amount_input(
     dialog_manager: DialogManager,
 ) -> None:
     i18n = get_i18n(dialog_manager=dialog_manager)
-    amount_cents = parse_topup_amount_cents(message.text or "")
+    user = get_user(dialog_manager=dialog_manager)
+    service = dialog_manager.middleware_data["stars_order_service"]
+    money = await display_money_for_user(stars_order_service=service, user=user)
+    amount_cents = parse_topup_amount_cents(message.text or "", money=money)
     if amount_cents is None:
         set_notice(
             dialog_manager,
             str(
                 i18n.messages.topup_amount_invalid(
-                    min_amount=price_usd_for_cents(MIN_TOPUP_CENTS),
-                    max_amount=price_usd_for_cents(MAX_TOPUP_CENTS),
+                    min_amount=money.format(MIN_TOPUP_CENTS),
+                    max_amount=money.format(MAX_TOPUP_CENTS),
+                    currency=money.currency,
                 )
             ),
         )
@@ -207,6 +211,9 @@ async def handle_calculator_input(
     dialog_manager: DialogManager,
 ) -> None:
     i18n = get_i18n(dialog_manager=dialog_manager)
+    user = get_user(dialog_manager=dialog_manager)
+    service = dialog_manager.middleware_data["stars_order_service"]
+    money = await display_money_for_user(stars_order_service=service, user=user)
     stars_count = parse_stars_count(message.text or "")
     if stars_count is None:
         set_notice(
@@ -219,10 +226,16 @@ async def handle_calculator_input(
             ),
         )
     else:
-        price = get_stars_pack(str(stars_count)).price_usd
+        price = money.format(get_stars_pack(str(stars_count)).price_cents)
         set_notice(
             dialog_manager,
-            str(i18n.messages.calculator_result(stars=stars_count, amount=price)),
+            str(
+                i18n.messages.calculator_result(
+                    stars=stars_count,
+                    amount=price,
+                    currency=money.currency,
+                )
+            ),
         )
     await dialog_manager.switch_to(StorefrontSG.calculator, show_mode=ShowMode.EDIT)
     await _delete_user_message(message)

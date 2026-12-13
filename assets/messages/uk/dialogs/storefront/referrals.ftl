@@ -5,8 +5,8 @@ messages-referral_screen =
 
     <tg-emoji emoji-id="5382283505872967732">🔗</tg-emoji> <b>Посилання:</b> <code>{ $link }</code>
 
-    <b>Реферальний баланс:</b> <code>{ $balance } USD</code>
-    <b>Зароблено всього:</b> <code>{ $earned } USD</code>
+    <b>Реферальний баланс:</b> <code>{ $balance } { $currency }</code>
+    <b>Зароблено всього:</b> <code>{ $earned } { $currency }</code>
 
     <tg-emoji emoji-id="5382107098681220386">👥</tg-emoji> <b>Всього рефералів:</b> <b>{ $total }</b>
     ├ Рівень 1 ({ $percent1 }%): <b>{ $level1 }</b>
@@ -40,18 +40,18 @@ messages-referral_detail_not_found =
 messages-referral_withdraw_screen =
     <blockquote><b><tg-emoji emoji-id="5381926933393085632">👛</tg-emoji> Виведення реферального балансу</b></blockquote>
 
-    Надішли суму в USD, яку потрібно вивести.
+    Надішли суму в { $currency }, яку потрібно вивести.
 
-    <b>Доступно:</b> <code>{ $balance } USD</code>
+    <b>Доступно:</b> <code>{ $balance } { $currency }</code>
 
 messages-referral_withdraw_invalid_amount =
-    <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Сума має бути в діапазоні <b>{ $min_amount }</b> – <b>{ $max_amount } USD</b>.</blockquote>
+    <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Сума має бути в діапазоні <b>{ $min_amount }</b> – <b>{ $max_amount } { $currency }</b>.</blockquote>
 
 messages-referral_withdraw_empty =
     <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> На реферальному балансі немає коштів.</blockquote>
 
 messages-referral_withdraw_done =
-    <blockquote><tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Переведено на основний баланс: <b>{ $amount } USD</b>.</blockquote>
+    <blockquote><tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Переведено на основний баланс: <b>{ $amount } { $currency }</b>.</blockquote>
 
 messages-referral_unavailable =
     <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Реферальні дані тимчасово недоступні.</blockquote>

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import contextlib
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import Message
@@ -9,7 +9,7 @@ from aiogram_dialog import DialogManager, ShowMode
 from aiogram_dialog.widgets.input import MessageInput
 
 from app.services.crud.user import UserService
-from app.stars import price_usd_for_cents
+from app.services.display_money import DisplayMoney, display_money_for_user
 from app.telegram.dialogs.common import get_i18n, get_user
 
 from ..states import StorefrontSG
@@ -21,7 +21,7 @@ async def _delete_user_message(message: Message) -> None:
         await message.delete()
 
 
-def _parse_usd_amount_to_cents(value: str) -> int | None:
+def _parse_usd_amount_to_cents(value: str, *, money: DisplayMoney) -> int | None:
     raw = value.strip().replace(" ", "").replace(",", ".")
     if not raw:
         return None
@@ -31,7 +31,7 @@ def _parse_usd_amount_to_cents(value: str) -> int | None:
         return None
     if amount <= 0:
         return None
-    cents = int((amount * Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    cents = money.to_usd_cents(amount)
     return cents if cents > 0 else None
 
 
@@ -43,6 +43,10 @@ async def handle_promo_input(
     i18n = get_i18n(dialog_manager=dialog_manager)
     service = user_service(dialog_manager=dialog_manager)
     user = get_user(dialog_manager=dialog_manager)
+    money = await display_money_for_user(
+        stars_order_service=dialog_manager.middleware_data["stars_order_service"],
+        user=user,
+    )
     code = (message.text or "").strip()
     if not code:
         set_notice(dialog_manager, str(i18n.messages.promo_invalid()))
@@ -61,7 +65,12 @@ async def handle_promo_input(
     else:
         set_notice(
             dialog_manager,
-            str(i18n.messages.promo_applied(amount=price_usd_for_cents(credited_cents))),
+            str(
+                i18n.messages.promo_applied(
+                    amount=money.format(credited_cents),
+                    currency=money.currency,
+                )
+            ),
         )
     await dialog_manager.switch_to(StorefrontSG.promo, show_mode=ShowMode.EDIT)
     await _delete_user_message(message)
@@ -77,20 +86,25 @@ async def handle_referral_withdraw_input(
     service = user_service(dialog_manager=dialog_manager)
     refreshed_user = await service.get(user_id=user.id)
     max_amount_cents = int(refreshed_user.referral_balance_cents) if refreshed_user else 0
+    money = await display_money_for_user(
+        stars_order_service=dialog_manager.middleware_data["stars_order_service"],
+        user=refreshed_user or user,
+    )
     if max_amount_cents <= 0:
         set_notice(dialog_manager, str(i18n.messages.referral_withdraw_empty()))
         await dialog_manager.switch_to(StorefrontSG.referrals, show_mode=ShowMode.EDIT)
         await _delete_user_message(message)
         return
 
-    amount_cents = _parse_usd_amount_to_cents(message.text or "")
+    amount_cents = _parse_usd_amount_to_cents(message.text or "", money=money)
     if amount_cents is None or amount_cents > max_amount_cents:
         set_notice(
             dialog_manager,
             str(
                 i18n.messages.referral_withdraw_invalid_amount(
-                    min_amount=price_usd_for_cents(1),
-                    max_amount=price_usd_for_cents(max_amount_cents),
+                    min_amount=money.format(1),
+                    max_amount=money.format(max_amount_cents),
+                    currency=money.currency,
                 )
             ),
         )
@@ -107,7 +121,12 @@ async def handle_referral_withdraw_input(
     else:
         set_notice(
             dialog_manager,
-            str(i18n.messages.referral_withdraw_done(amount=price_usd_for_cents(withdrawn_cents))),
+            str(
+                i18n.messages.referral_withdraw_done(
+                    amount=money.format(withdrawn_cents),
+                    currency=money.currency,
+                )
+            ),
         )
     await dialog_manager.switch_to(StorefrontSG.referrals, show_mode=ShowMode.EDIT)
     await _delete_user_message(message)

@@ -30,6 +30,10 @@ class User(Base, TimestampMixin):
             "referrer_id IS NULL OR referrer_id <> id",
             name="ck_users_referrer_not_self",
         ),
+        CheckConstraint(
+            "currency IS NULL OR currency IN ('USD', 'UAH', 'RUB')",
+            name="ck_users_currency_supported",
+        ),
         Index("ix_users_referrer_id", "referrer_id"),
     )
 
@@ -37,6 +41,8 @@ class User(Base, TimestampMixin):
     name: Mapped[str] = mapped_column()
     language: Mapped[str] = mapped_column(String(length=2))
     language_code: Mapped[Optional[str]] = mapped_column()
+    # Explicit display currency chooser. NULL means "derive from language".
+    currency: Mapped[Optional[str]] = mapped_column(String(length=3), nullable=True)
     balance_cents: Mapped[int] = mapped_column(nullable=False, default=0)
     referral_balance_cents: Mapped[int] = mapped_column(nullable=False, default=0)
     referral_earned_cents: Mapped[int] = mapped_column(nullable=False, default=0)

@@ -1,6 +1,6 @@
-messages-check_item_button = #{ $check_id } · { $stars } Stars · { $amount } USD
+messages-check_item_button = #{ $check_id } · { $stars } Stars · { $amount } { $currency }
 
-messages-check_history_item_button = #{ $check_id } · { $status } · { $stars } Stars · { $amount } USD
+messages-check_history_item_button = #{ $check_id } · { $status } · { $stars } Stars · { $amount } { $currency }
 
 messages-check_claim_username_any = Будь-хто
 
@@ -49,7 +49,7 @@ messages-checks_create_password_screen =
 messages-checks_create_confirm_screen =
     <blockquote><b><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Створення чека · Крок 4/4</b></blockquote>
 
-    <b>Сума:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } USD</code>)
+    <b>Сума:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } { $currency }</code>)
     <b>Отримувач:</b> <code>{ $claim_username }</code>
     <b>Пароль:</b> <code>{ $has_password }</code>
 
@@ -59,7 +59,7 @@ messages-check_detail_not_found =
 messages-check_detail_screen =
     <blockquote><b><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Чек #{ $check_id }</b></blockquote>
 
-    <b>Сума:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } USD</code>)
+    <b>Сума:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } { $currency }</code>)
     <b>Отримувач:</b> <code>{ $claim_username }</code>
     <b>Пароль:</b> <code>{ $has_password }</code>
     <b>Створено:</b> { $created }
@@ -70,7 +70,7 @@ messages-check_history_detail_screen =
     <blockquote><b><tg-emoji emoji-id="5382065781095830261">📄</tg-emoji> Історія чека #{ $check_id }</b></blockquote>
 
     <b>Статус:</b> <code>{ $status }</code>
-    <b>Сума:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } USD</code>)
+    <b>Сума:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } { $currency }</code>)
     <b>Отримувач:</b> <code>{ $claim_username }</code>
     <b>Пароль:</b> <code>{ $has_password }</code>
 
@@ -187,13 +187,13 @@ messages-check_creator_claimed =
 
     <table bordered compact>
     <tr><td>Отримувач</td><td><b>{ $claimer }</b></td></tr>
-    <tr><th>Сума</th><td><mark>{ $stars } Stars</mark> · { $amount } USD</td></tr>
+    <tr><th>Сума</th><td><mark>{ $stars } Stars</mark> · { $amount } { $currency }</td></tr>
     </table>
 
 messages-check_claim_password_required_screen =
     <blockquote><b><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Активація чека</b></blockquote>
 
-    <b>Сума:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } USD</code>)
+    <b>Сума:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } { $currency }</code>)
 
     Надішли пароль.
 
@@ -208,22 +208,22 @@ messages-check_inline_help_message =
 
 messages-check_inline_create_title = Відправити { $stars } Stars
 
-messages-check_inline_create_description = Поділитися чеком на { $amount } USD
+messages-check_inline_create_description = Поділитися чеком на { $amount } { $currency }
 
 messages-check_inline_placeholder =
     <blockquote><b><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Чек · Обробка</b></blockquote>
 
-    <b>Створюю чек:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> · <code>{ $amount } USD</code>…
+    <b>Створюю чек:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> · <code>{ $amount } { $currency }</code>…
 
-messages-check_inline_card_message = <a href="{ $image_url }">&#8205;</a><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Чек на <b>{ $stars }</b> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<b>{ $amount } USD</b>) для <code>{ $target }</code>.
+messages-check_inline_card_message = <a href="{ $image_url }">&#8205;</a><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Чек на <b>{ $stars }</b> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<b>{ $amount } { $currency }</b>) для <code>{ $target }</code>.
 
-messages-check_inline_card_message_any = <a href="{ $image_url }">&#8205;</a><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Чек на <b>{ $stars }</b> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<b>{ $amount } USD</b>).
+messages-check_inline_card_message_any = <a href="{ $image_url }">&#8205;</a><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Чек на <b>{ $stars }</b> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<b>{ $amount } { $currency }</b>).
 
 messages-check_inline_received_button = Отримано
 
 messages-check_inline_share_title = Поділитися чеком на { $stars } Stars
 
-messages-check_inline_share_description = Сума: { $amount } USD
+messages-check_inline_share_description = Сума: { $amount } { $currency }
 
 messages-check_inline_not_found_title = Чек недоступний
 
@@ -231,13 +231,13 @@ messages-check_inline_not_found_description = Чек не знайдено аб�
 
 messages-check_inline_not_enough_title = Недостатньо коштів
 
-messages-check_inline_not_enough_description = Є { $current } USD, потрібно { $required } USD
+messages-check_inline_not_enough_description = Є { $current } { $currency }, потрібно { $required } { $currency }
 
 messages-check_inline_not_enough_message =
     <blockquote><b><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Недостатньо коштів</b></blockquote>
 
-    <b>Поточний баланс:</b> <code>{ $current } USD</code>
-    <b>Потрібно для чека:</b> <code>{ $required } USD</code>
+    <b>Поточний баланс:</b> <code>{ $current } { $currency }</code>
+    <b>Потрібно для чека:</b> <code>{ $required } { $currency }</code>
 
 messages-check_inline_draft_missing = Чернетка чека недоступна. Створи новий чек через inline.
 

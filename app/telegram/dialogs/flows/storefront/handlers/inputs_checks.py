@@ -113,6 +113,7 @@ def _creator_claim_text(
                 claimer=escape_text(claimer),
                 stars=stars_count,
                 amount=amount_usd,
+                currency="USD",
             )
         )
 

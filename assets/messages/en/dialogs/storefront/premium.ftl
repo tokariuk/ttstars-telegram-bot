@@ -17,8 +17,8 @@ messages-premium_payment_screen =
 
     <b>Recipient:</b> <code>{ $recipient }</code>
     <b>Plan:</b> <code>{ $months }</code> months
-    <b>Amount:</b> <code>{ $amount } USD</code>
-    <b>Balance:</b> <code>{ $balance } USD</code>
+    <b>Amount:</b> <code>{ $amount } { $currency }</code>
+    <b>Balance:</b> <code>{ $balance } { $currency }</code>
 
 messages-premium_plan_invalid =
     <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Allowed plans: <b>3</b>, <b>6</b>, or <b>12</b> months.</blockquote>

@@ -22,7 +22,7 @@ from app.services.crud.stars_sell_order import (
     detect_payout_method,
     normalize_payout_destination,
 )
-from app.stars import price_usd_for_cents
+from app.services.display_money import display_money_for_user
 from app.telegram.dialogs.common import get_i18n, get_user
 from app.telegram.dialogs.common.premium_emoji import CLOSE_EMOJI_ID
 from app.telegram.keyboards.callback_data.order import CDStarsSellInvoiceCancel
@@ -33,6 +33,7 @@ from .shared import (
     set_stars_sell_count,
     set_stars_sell_payout_method,
     set_stars_sell_wallet,
+    stars_order_service,
     stars_sell_count,
     stars_sell_order_service,
     stars_sell_payout_method,
@@ -118,6 +119,10 @@ async def send_stars_sell_invoice(
     i18n = get_i18n(dialog_manager=dialog_manager)
     service = stars_sell_order_service(dialog_manager)
     user = get_user(dialog_manager=dialog_manager)
+    money = await display_money_for_user(
+        stars_order_service=stars_order_service(dialog_manager),
+        user=user,
+    )
 
     selected_count = stars_sell_count(dialog_manager)
     if selected_count is None:
@@ -169,7 +174,8 @@ async def send_stars_sell_invoice(
             description=str(
                 i18n.messages.stars_sell_invoice_description(
                     stars_count=order.stars_count,
-                    payout_amount=price_usd_for_cents(order.payout_amount_cents),
+                    payout_amount=money.format(order.payout_amount_cents),
+                    currency=money.currency,
                     hold_days_text=str(i18n.messages.stars_sell_days(count=service.hold_days)),
                 )
             ),

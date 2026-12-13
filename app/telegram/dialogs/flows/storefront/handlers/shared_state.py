@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import contextlib
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 
 from aiogram_dialog import DialogManager
 
 from app.enums.stars_sell_order import StarsSellPayoutMethod
+from app.services.display_money import DisplayMoney
 from app.stars import (
     get_premium_pack,
     get_stars_pack,
@@ -286,7 +287,7 @@ def selected_topup_amount_cents(dialog_manager: DialogManager) -> int:
     return DEFAULT_TOPUP_CENTS
 
 
-def parse_topup_amount_cents(value: str) -> int | None:
+def parse_topup_amount_cents(value: str, *, money: DisplayMoney) -> int | None:
     raw = value.strip().replace(" ", "").replace(",", ".")
     if not raw:
         return None
@@ -296,7 +297,7 @@ def parse_topup_amount_cents(value: str) -> int | None:
         return None
     if amount <= 0:
         return None
-    cents = int((amount * Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    cents = money.to_usd_cents(amount)
     if cents < MIN_TOPUP_CENTS or cents > MAX_TOPUP_CENTS:
         return None
     return cents

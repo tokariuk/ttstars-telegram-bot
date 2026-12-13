@@ -15,6 +15,7 @@ from app.models.dto.stars_order import StarsOrderDto
 from app.models.dto.user import UserDto
 from app.services.crud import StarsOrderService
 from app.services.crud.user import UserService
+from app.services.display_money import DisplayMoney
 from app.stars import (
     DEFAULT_STARS_COUNT,
     get_stars_pack,
@@ -363,6 +364,7 @@ def payment_button_text(
     provider: StarsPaymentProvider,
     base_text: str,
     net_amount_cents: int | None = None,
+    money: DisplayMoney | None = None,
 ) -> str:
     service_raw = dialog_manager.middleware_data.get("stars_order_service")
     if (
@@ -375,6 +377,8 @@ def payment_button_text(
         )
     ):
         minimum_cents = max(1, service_raw.min_payment_amount_cents.get(provider, 100))
+        if money is not None:
+            return f"{base_text} · ≥ {money.format(minimum_cents)} {money.currency}"
         return f"{base_text} · ≥ {price_usd_for_cents(minimum_cents)} USD"
 
     fee = provider_fee_percent_text(

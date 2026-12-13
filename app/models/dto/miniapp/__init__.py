@@ -73,7 +73,7 @@ from .sell import (
     SellQuoteRequest,
     SellQuoteResponse,
 )
-from .user import MeResponse, ProfileStatsResponse, UserResponse
+from .user import MeResponse, ProfileStatsResponse, UpdateCurrencyRequest, UserResponse
 
 __all__ = [
     "AdminBalanceOperation",
@@ -142,5 +142,6 @@ __all__ = [
     "StarsPricingResponse",
     "TelegramAuthRequest",
     "UpdateCheckRequest",
+    "UpdateCurrencyRequest",
     "UserResponse",
 ]

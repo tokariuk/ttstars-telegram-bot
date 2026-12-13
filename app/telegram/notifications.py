@@ -4,6 +4,7 @@ import contextlib
 import html
 import logging
 import re
+from decimal import Decimal
 from typing import Any
 
 from aiogram import Bot
@@ -12,8 +13,9 @@ from aiogram_i18n import I18nContext, I18nMiddleware
 
 from app.enums.stars_order import StarsOrderProductType, StarsOrderStatus
 from app.models.dto.stars_order import StarsOrderDto
+from app.money import fiat_minor_exponent
 from app.services.crud import UserService
-from app.stars import price_usd_for_cents
+from app.services.display_money import DisplayMoney
 from app.utils.localization import normalize_i18n_locale
 
 logger = logging.getLogger(__name__)
@@ -42,6 +44,13 @@ def tx_line(tx_hash: str | None) -> str:
     return f"\nTX: <code>{html.escape(tx_hash)}</code>"
 
 
+def _order_display_money(order: StarsOrderDto) -> DisplayMoney:
+    currency = (order.payment_currency or "").strip().upper()
+    if order.fx_rate is not None and fiat_minor_exponent(currency) is not None:
+        return DisplayMoney(currency=currency, rate=order.fx_rate)
+    return DisplayMoney(currency="USD", rate=Decimal("1"))
+
+
 def completed_text(
     *,
     i18n: I18nContext,
@@ -51,15 +60,21 @@ def completed_text(
     recipient_user_id: int | None,
     premium_months: int | None,
     amount_usd: str,
+    currency: str,
     tx_hash: str | None,
 ) -> str:
     if product_type == StarsOrderProductType.TOPUP:
-        return i18n.get("messages-order_result_completed_topup", amount=amount_usd)
+        return i18n.get(
+            "messages-order_result_completed_topup",
+            amount=amount_usd,
+            currency=currency,
+        )
     if product_type == StarsOrderProductType.GIFT:
         return i18n.get(
             "messages-order_result_completed_gift",
             recipient_user_id=recipient_user_id or 0,
             amount_usd=amount_usd,
+            currency=currency,
         )
     if product_type == StarsOrderProductType.PREMIUM:
         return i18n.get(
@@ -81,14 +96,27 @@ def failed_text(
     i18n: I18nContext,
     product_type: StarsOrderProductType,
     amount_usd: str,
+    currency: str,
 ) -> str:
     if product_type == StarsOrderProductType.TOPUP:
         return i18n.get("messages-order_result_failed_topup")
     if product_type == StarsOrderProductType.GIFT:
-        return i18n.get("messages-order_result_failed_gift", amount_usd=amount_usd)
+        return i18n.get(
+            "messages-order_result_failed_gift",
+            amount_usd=amount_usd,
+            currency=currency,
+        )
     if product_type == StarsOrderProductType.PREMIUM:
-        return i18n.get("messages-order_result_failed_premium", amount_usd=amount_usd)
-    return i18n.get("messages-order_result_failed_stars", amount_usd=amount_usd)
+        return i18n.get(
+            "messages-order_result_failed_premium",
+            amount_usd=amount_usd,
+            currency=currency,
+        )
+    return i18n.get(
+        "messages-order_result_failed_stars",
+        amount_usd=amount_usd,
+        currency=currency,
+    )
 
 
 def plain_text(value: str) -> str:
@@ -134,7 +162,9 @@ async def notify_order_terminal(
     user = await user_service.get(user_id=order.user_id)
     language = user.language if user is not None else "en"
     i18n = i18n_context_for_language(i18n_middleware=i18n_middleware, language=language)
-    amount_usd = price_usd_for_cents(order.amount_cents)
+    money = _order_display_money(order)
+    amount_usd = money.format(order.amount_cents)
+    currency = money.currency
     text = (
         completed_text(
             i18n=i18n,
@@ -144,6 +174,7 @@ async def notify_order_terminal(
             recipient_user_id=order.recipient_user_id,
             premium_months=order.premium_months,
             amount_usd=amount_usd,
+            currency=currency,
             tx_hash=order.fragment_tx_hash,
         )
         if order.status == StarsOrderStatus.COMPLETED
@@ -151,6 +182,7 @@ async def notify_order_terminal(
             i18n=i18n,
             product_type=order.product_type,
             amount_usd=amount_usd,
+            currency=currency,
         )
     )
     markup = InlineKeyboardMarkup(

@@ -8,6 +8,7 @@ from aiogram_dialog import DialogManager
 
 from app.services.crud.stars_order import StarsOrderService
 from app.services.crud.user import UserService
+from app.services.display_money import display_money_for_user
 from app.telegram.dialogs.flows.storefront.handlers.shared import (
     referrals_page,
     referrals_selected_user_id,
@@ -21,7 +22,6 @@ from .common import (
     current_user,
     get_i18n,
     get_user,
-    price_usd_for_cents,
 )
 
 REFERRALS_PAGE_SIZE: Final[int] = 6
@@ -81,9 +81,10 @@ async def _resolve_bot_username(dialog_manager: DialogManager) -> str:
 
 async def referral_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
-    user = get_user(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
     user_service: UserService = dialog_manager.middleware_data["user_service"]
     stars_order_service: StarsOrderService = dialog_manager.middleware_data["stars_order_service"]
+    money = await display_money_for_user(stars_order_service=stars_order_service, user=user)
     bot_username = await _resolve_bot_username(dialog_manager)
 
     overview = await user_service.referral_overview(
@@ -102,8 +103,9 @@ async def referral_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, 
         text = str(
             i18n.messages.referral_screen(
                 link=escape_text(overview.referral_link),
-                balance=price_usd_for_cents(overview.referral_balance_cents),
-                earned=price_usd_for_cents(overview.referral_earned_cents),
+                balance=money.format(overview.referral_balance_cents),
+                earned=money.format(overview.referral_earned_cents),
+                currency=money.currency,
                 total=total_referrals,
                 level1=overview.level1_count,
                 level2=overview.level2_count,
@@ -130,9 +132,12 @@ async def referral_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, 
 async def referral_withdraw_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
     user = await current_user(dialog_manager=dialog_manager)
+    service = dialog_manager.middleware_data["stars_order_service"]
+    money = await display_money_for_user(stars_order_service=service, user=user)
     text = str(
         i18n.messages.referral_withdraw_screen(
-            balance=price_usd_for_cents(user.referral_balance_cents),
+            balance=money.format(user.referral_balance_cents),
+            currency=money.currency,
         )
     )
     notice = consume_notice(dialog_manager)

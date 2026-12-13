@@ -480,6 +480,7 @@ async def handle_stars_sell_successful_payment(
                         order_id=order.id,
                         stars_count=order.stars_count,
                         payout_amount=price_usd_for_cents(order.payout_amount_cents),
+                        currency="USD",
                         wallet=html.escape(order.payout_wallet),
                         method=_payout_method_text(i18n=i18n, method=order.payout_method),
                         payout_available_at=payout_available_at,

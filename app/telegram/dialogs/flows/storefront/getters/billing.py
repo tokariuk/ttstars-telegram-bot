@@ -5,6 +5,7 @@ from typing import Any
 from aiogram_dialog import DialogManager
 
 from app.enums.stars_order import StarsPaymentProvider
+from app.services.display_money import display_money_for_user
 
 from ..handlers import MAX_TOPUP_CENTS, MIN_TOPUP_CENTS
 from ..handlers.navigation import TOPUP_FROM_PROFILE_KEY
@@ -18,7 +19,6 @@ from .common import (
     monobank_pay_configured,
     payment_button_text,
     platega_pay_configured,
-    price_usd_for_cents,
     provider_meets_min_payment_amount,
     selected_topup_cents,
     ton_pay_configured,
@@ -28,13 +28,17 @@ from .common import (
 
 async def topup_amount_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
+    service = dialog_manager.middleware_data["stars_order_service"]
+    money = await display_money_for_user(stars_order_service=service, user=user)
     amount_cents = selected_topup_cents(dialog_manager)
     from_profile = bool(dialog_manager.dialog_data.get(TOPUP_FROM_PROFILE_KEY))
     text = str(
         i18n.messages.topup_amount_screen(
-            min_amount=price_usd_for_cents(MIN_TOPUP_CENTS),
-            max_amount=price_usd_for_cents(MAX_TOPUP_CENTS),
-            amount=price_usd_for_cents(amount_cents),
+            min_amount=money.format(MIN_TOPUP_CENTS),
+            max_amount=money.format(MAX_TOPUP_CENTS),
+            amount=money.format(amount_cents),
+            currency=money.currency,
         )
     )
     notice = consume_notice(dialog_manager)
@@ -53,14 +57,17 @@ async def topup_amount_getter(dialog_manager: DialogManager, **_: Any) -> dict[s
 async def topup_payment_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
     user = await current_user(dialog_manager=dialog_manager)
+    service = dialog_manager.middleware_data["stars_order_service"]
+    money = await display_money_for_user(stars_order_service=service, user=user)
 
     amount_cents = selected_topup_cents(dialog_manager)
     from_profile = bool(dialog_manager.dialog_data.get(TOPUP_FROM_PROFILE_KEY))
 
     text = str(
         i18n.messages.topup_payment_screen(
-            amount=price_usd_for_cents(amount_cents),
-            balance=price_usd_for_cents(user.balance_cents),
+            amount=money.format(amount_cents),
+            balance=money.format(user.balance_cents),
+            currency=money.currency,
         )
     )
     notice = consume_notice(dialog_manager)
@@ -140,42 +147,49 @@ async def topup_payment_getter(dialog_manager: DialogManager, **_: Any) -> dict[
             provider=StarsPaymentProvider.CRYPTO_BOT,
             base_text=str(i18n.buttons.pay_crypto()),
             net_amount_cents=amount_cents,
+            money=money,
         ),
         "pay_platega_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.PLATEGA_PAY,
             base_text=str(i18n.buttons.pay_platega()),
             net_amount_cents=amount_cents,
+            money=money,
         ),
         "pay_monobank_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.MONOBANK_PAY,
             base_text=str(i18n.buttons.pay_monobank()),
             net_amount_cents=amount_cents,
+            money=money,
         ),
         "pay_ton_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.TON_PAY,
             base_text=str(i18n.buttons.pay_ton()),
             net_amount_cents=amount_cents,
+            money=money,
         ),
         "pay_lzt_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.LZT_PAY,
             base_text=str(i18n.buttons.pay_lzt()),
             net_amount_cents=amount_cents,
+            money=money,
         ),
         "pay_heleket_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.HELEKET_PAY,
             base_text=str(i18n.buttons.pay_heleket()),
             net_amount_cents=amount_cents,
+            money=money,
         ),
         "pay_xrocket_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.XROCKET_PAY,
             base_text=str(i18n.buttons.pay_xrocket()),
             net_amount_cents=amount_cents,
+            money=money,
         ),
         "change_amount_text": i18n.buttons.change_topup_amount(),
         "back_profile_text": i18n.buttons.back_to_profile(),

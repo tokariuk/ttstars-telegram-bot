@@ -13,6 +13,7 @@ from app.const import DEFAULT_LOCALE, TIME_1M
 from app.models.config import AppConfig
 from app.models.dto.user import UserDto
 from app.models.sql import User
+from app.money import is_supported_display_currency
 from app.services.crud.base import CrudService
 from app.services.postgres import SQLSessionContext
 from app.services.promo_codes import PromoCodeInfo, PromoCodeService
@@ -160,6 +161,18 @@ class UserService(CrudService):
             if user is None:
                 return None
             return user.dto()
+
+    async def set_currency(self, *, user_id: int, currency: str) -> Optional[UserDto]:
+        normalized = currency.strip().upper()
+        if not is_supported_display_currency(normalized):
+            raise ValueError("Unsupported display currency.")
+        async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):
+            updated = await repository.users.update(user_id=user_id, currency=normalized)
+            if updated is None:
+                return None
+            result = updated.dto()
+        await self.clear_cache(user_id=user_id)
+        return result
 
     async def count(self) -> int:
         async with SQLSessionContext(session_pool=self.session_pool) as (repository, _uow):

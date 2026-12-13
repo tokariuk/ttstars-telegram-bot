@@ -10,6 +10,7 @@ from app.money import (
     format_minor_units,
     format_rate,
     from_minor_units,
+    resolve_display_currency,
     to_minor_units,
 )
 
@@ -51,6 +52,22 @@ class FormattingTests(unittest.TestCase):
         self.assertEqual(format_rate(Decimal("90.90100000")), "90.901")
         self.assertEqual(format_rate(Decimal("1")), "1")
         self.assertIsNone(format_rate(None))
+
+
+class DisplayCurrencyResolutionTests(unittest.TestCase):
+    def test_explicit_choice_wins(self) -> None:
+        self.assertEqual(
+            resolve_display_currency(currency="uah", language="en"),
+            "UAH",
+        )
+
+    def test_language_defaults(self) -> None:
+        self.assertEqual(resolve_display_currency(currency=None, language="uk"), "UAH")
+        self.assertEqual(resolve_display_currency(currency=None, language="ru"), "RUB")
+        self.assertEqual(resolve_display_currency(currency=None, language="en"), "USD")
+
+    def test_unsupported_choice_falls_back_to_language(self) -> None:
+        self.assertEqual(resolve_display_currency(currency="GBP", language="ru"), "RUB")
 
 
 class ProviderAmountQuoteTests(unittest.TestCase):

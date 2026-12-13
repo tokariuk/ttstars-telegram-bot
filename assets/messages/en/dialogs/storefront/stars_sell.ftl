@@ -9,7 +9,7 @@ messages-stars_sell_menu_screen =
 
     Create sale requests and review their history.
 
-    <b>Price per 1 <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji></b>: <code>{ $rate_usd } USD</code>
+    <b>Price per 1 <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji></b>: <code>{ $rate_usd } { $currency }</code>
 
 messages-stars_sell_stars_screen =
     <blockquote><b><tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> Stars Sale · Step 1/3</b></blockquote>
@@ -33,7 +33,7 @@ messages-stars_sell_payment_screen =
     Review details and send a stars invoice.
 
     • Stars: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
-    • Payout: <code>{ $payout_amount } USD</code>
+    • Payout: <code>{ $payout_amount } { $currency }</code>
     • Method: <code>{ $method }</code>
     • Destination: <code>{ $wallet }</code>
     • Hold: <code>{ $hold_days_text }</code>
@@ -56,7 +56,7 @@ messages-stars_sell_history_detail_screen =
 
     • Status: <code>{ $status }</code>
     • Stars: <code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
-    • Payout: <code>{ $payout_amount } USD</code>
+    • Payout: <code>{ $payout_amount } { $currency }</code>
     • Method: <code>{ $method }</code>
     • Destination: <code>{ $wallet }</code>
     • Invoice amount: <code>{ $invoice_stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
@@ -88,7 +88,7 @@ messages-stars_sell_payout_method_ton_usdt = TON (USDT)
 messages-stars_sell_payout_method_ukrainian_bank_card = Ukrainian bank card
 
 messages-stars_sell_history_page_indicator = { $current }/{ $total }
-messages-stars_sell_history_item_button = #{ $order_id } · { $status } · { $stars_count } Stars · { $payout_amount } USD
+messages-stars_sell_history_item_button = #{ $order_id } · { $status } · { $stars_count } Stars · { $payout_amount } { $currency }
 
 messages-stars_sell_stars_invalid = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Enter a positive integer (stars count).</blockquote>
 messages-stars_sell_stars_out_of_range = <blockquote><tg-emoji emoji-id="5381932538325404900">❌</tg-emoji> Stars count must be between <code>{ $min_stars }</code> and <code>{ $max_stars }</code>.</blockquote>
@@ -105,7 +105,7 @@ messages-stars_sell_invoice_cancel_unavailable = <blockquote><tg-emoji emoji-id=
 messages-stars_sell_invoice_cancel_not_found = <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Request not found.</blockquote>
 
 messages-stars_sell_invoice_title = Sell Telegram Stars
-messages-stars_sell_invoice_description = Sell { $stars_count } Stars. After payment confirmation, payout { $payout_amount } USD will be available in { $hold_days_text }.
+messages-stars_sell_invoice_description = Sell { $stars_count } Stars. After payment confirmation, payout { $payout_amount } { $currency } will be available in { $hold_days_text }.
 messages-stars_sell_invoice_label = Sell { $stars_count } Stars
 
 messages-stars_sell_payment_confirmed =
@@ -114,7 +114,7 @@ messages-stars_sell_payment_confirmed =
     <table bordered compact>
     <tr><td>Request</td><td><code>{ $order_id }</code></td></tr>
     <tr><td>Paid</td><td><code>{ $stars_count }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji></td></tr>
-    <tr><th>Payout</th><td><mark>{ $payout_amount } USD</mark></td></tr>
+    <tr><th>Payout</th><td><mark>{ $payout_amount } { $currency }</mark></td></tr>
     <tr><td>Method</td><td><code>{ $method }</code></td></tr>
     <tr><td>Destination</td><td><code>{ $wallet }</code></td></tr>
     <tr><td>Available after</td><td><code>{ $payout_available_at }</code></td></tr>

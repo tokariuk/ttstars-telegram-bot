@@ -69,6 +69,7 @@ async def handle_inline_check_query(
                     description=str(
                         i18n.messages.check_inline_share_description(
                             amount=price_usd_for_cents(check.amount_cents),
+                            currency="USD",
                         )
                     ),
                     input_message_content=InputTextMessageContent(
@@ -122,6 +123,7 @@ async def handle_inline_check_query(
                         i18n.messages.check_inline_not_enough_description(
                             current=price_usd_for_cents(user_balance_cents),
                             required=price_usd_for_cents(pack.price_cents),
+                            currency="USD",
                         )
                     ),
                     input_message_content=InputTextMessageContent(
@@ -129,6 +131,7 @@ async def handle_inline_check_query(
                             i18n.messages.check_inline_not_enough_message(
                                 current=price_usd_for_cents(user_balance_cents),
                                 required=price_usd_for_cents(pack.price_cents),
+                                currency="USD",
                             )
                         ),
                         parse_mode="HTML",
@@ -152,12 +155,18 @@ async def handle_inline_check_query(
             InlineQueryResultArticle(
                 id=f"check:create:{nonce}",
                 title=f"📃 {i18n.messages.check_inline_create_title(stars=pack.stars_count)}",
-                description=str(i18n.messages.check_inline_create_description(amount=amount_text)),
+                description=str(
+                    i18n.messages.check_inline_create_description(
+                        amount=amount_text,
+                        currency="USD",
+                    )
+                ),
                 input_message_content=InputTextMessageContent(
                     message_text=str(
                         i18n.messages.check_inline_placeholder(
                             stars=pack.stars_count,
                             amount=amount_text,
+                            currency="USD",
                         )
                     ),
                     parse_mode="HTML",

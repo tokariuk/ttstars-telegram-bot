@@ -16,6 +16,7 @@ from app.models.dto.stars_order import StarsOrderDto
 from app.money import fiat_minor_exponent, format_minor_units
 from app.services.crud.stars_order import CheckoutPricing
 from app.services.crud.stars_order_support.pricing import payer_total_minor
+from app.services.display_money import DisplayMoney, display_money_for_user
 from app.stars import price_usd_for_cents
 from app.telegram.dialogs.common import get_i18n, get_user
 from app.telegram.dialogs.common.premium_emoji import CLOSE_EMOJI_ID, WALLET_EMOJI_ID
@@ -60,16 +61,18 @@ def order_checkout_message_text(
     order: StarsOrderDto,
     pricing: CheckoutPricing,
     fee_text: str,
+    money: DisplayMoney,
 ) -> str:
-    amount = price_usd_for_cents(order.amount_cents)
-    pay_amount, currency = _checkout_payment_amount(order=order, pricing=pricing)
+    amount = money.format(order.amount_cents)
+    pay_amount, pay_currency = _checkout_payment_amount(order=order, pricing=pricing)
     if order.product_type == StarsOrderProductType.TOPUP:
         text = str(
             i18n.messages.order_checkout_message_topup(
                 amount=amount,
                 fee_text=fee_text,
                 pay_amount=pay_amount,
-                currency=currency,
+                currency=money.currency,
+                pay_currency=pay_currency,
             )
         )
     elif order.product_type == StarsOrderProductType.PREMIUM:
@@ -80,7 +83,8 @@ def order_checkout_message_text(
                 amount=amount,
                 fee_text=fee_text,
                 pay_amount=pay_amount,
-                currency=currency,
+                currency=money.currency,
+                pay_currency=pay_currency,
             )
         )
     else:
@@ -91,7 +95,8 @@ def order_checkout_message_text(
                 amount=amount,
                 fee_text=fee_text,
                 pay_amount=pay_amount,
-                currency=currency,
+                currency=money.currency,
+                pay_currency=pay_currency,
             )
         )
     return text
@@ -112,6 +117,10 @@ async def send_checkout_message(
         raise RuntimeError("Bot is unavailable for sending checkout message.")
     service = stars_order_service(dialog_manager=dialog_manager)
     pricing = service.checkout_pricing_for_order(order=order)
+    money = await display_money_for_user(
+        stars_order_service=service,
+        user=get_user(dialog_manager=dialog_manager),
+    )
     fee_text = service.provider_checkout_fee_display_text(
         provider=order.payment_provider,
         net_amount_cents=order.amount_cents,
@@ -125,6 +134,7 @@ async def send_checkout_message(
                 order=order,
                 pricing=pricing,
                 fee_text=fee_text,
+                money=money,
             ),
         ),
         reply_markup=InlineKeyboardMarkup(

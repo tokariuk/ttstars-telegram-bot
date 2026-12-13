@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Optional
 
+from pydantic import Field
+
 from app.models.base import PydanticModel
 
 
@@ -10,6 +12,7 @@ class UserResponse(PydanticModel):
     name: str
     language: str
     language_code: Optional[str] = None
+    currency: str
     balance_cents: int
     balance_usd: str
     referral_balance_cents: int
@@ -18,6 +21,10 @@ class UserResponse(PydanticModel):
     referral_earned_usd: str
     referrer_id: Optional[int] = None
     bot_blocked: bool
+
+
+class UpdateCurrencyRequest(PydanticModel):
+    currency: str = Field(min_length=3, max_length=3)
 
 
 class ProfileStatsResponse(PydanticModel):
@@ -32,3 +39,8 @@ class ProfileStatsResponse(PydanticModel):
 class MeResponse(PydanticModel):
     user: UserResponse
     stats: ProfileStatsResponse
+    # Currency the frontend should use for prices, and the USD -> currency rate
+    # to convert catalogue amounts client-side. ``display_fx_rate`` is null for
+    # USD and for non-fiat fallbacks.
+    display_currency: Optional[str] = None
+    display_fx_rate: Optional[str] = None

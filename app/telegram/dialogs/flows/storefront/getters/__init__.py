@@ -19,6 +19,7 @@ from .history import history_details_getter, history_getter
 from .menu import menu_getter
 from .premium import premium_payment_getter, premium_plans_getter, premium_recipient_getter
 from .profile import (
+    currency_getter,
     profile_getter,
     promo_getter,
 )
@@ -52,6 +53,7 @@ __all__ = [
     "checks_history_getter",
     "checks_list_getter",
     "checks_settings_getter",
+    "currency_getter",
     "faq_getter",
     "history_details_getter",
     "history_getter",

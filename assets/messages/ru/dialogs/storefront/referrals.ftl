@@ -5,8 +5,8 @@ messages-referral_screen =
 
     <tg-emoji emoji-id="5382283505872967732">🔗</tg-emoji> <b>Ссылка:</b> <code>{ $link }</code>
 
-    <b>Реферальный баланс:</b> <code>{ $balance } USD</code>
-    <b>Заработано всего:</b> <code>{ $earned } USD</code>
+    <b>Реферальный баланс:</b> <code>{ $balance } { $currency }</code>
+    <b>Заработано всего:</b> <code>{ $earned } { $currency }</code>
 
     <tg-emoji emoji-id="5382107098681220386">👥</tg-emoji> <b>Всего рефералов:</b> <b>{ $total }</b>
     ├ Уровень 1 ({ $percent1 }%): <b>{ $level1 }</b>
@@ -40,18 +40,18 @@ messages-referral_detail_not_found =
 messages-referral_withdraw_screen =
     <blockquote><b><tg-emoji emoji-id="5381926933393085632">👛</tg-emoji> Вывод реферального баланса</b></blockquote>
 
-    Отправь сумму в USD, которую нужно вывести.
+    Отправь сумму в { $currency }, которую нужно вывести.
 
-    <b>Доступно:</b> <code>{ $balance } USD</code>
+    <b>Доступно:</b> <code>{ $balance } { $currency }</code>
 
 messages-referral_withdraw_invalid_amount =
-    <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Сумма должна быть в диапазоне <b>{ $min_amount }</b> – <b>{ $max_amount } USD</b>.</blockquote>
+    <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Сумма должна быть в диапазоне <b>{ $min_amount }</b> – <b>{ $max_amount } { $currency }</b>.</blockquote>
 
 messages-referral_withdraw_empty =
     <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> На реферальном балансе нет средств.</blockquote>
 
 messages-referral_withdraw_done =
-    <blockquote><tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Переведено на основной баланс: <b>{ $amount } USD</b>.</blockquote>
+    <blockquote><tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Переведено на основной баланс: <b>{ $amount } { $currency }</b>.</blockquote>
 
 messages-referral_unavailable =
     <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Реферальные данные временно недоступны.</blockquote>

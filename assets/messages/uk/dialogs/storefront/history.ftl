@@ -8,7 +8,7 @@ messages-history_list_empty_screen =
 
     Операцій ще немає. Почни з купівлі Stars, Premium або поповнення балансу в головному меню.
 
-messages-history_operation_button = #{ $order_id } · { $product } · { $amount } USD
+messages-history_operation_button = #{ $order_id } · { $product } · { $amount } { $currency }
 
 messages-history_page_indicator = { $current }/{ $total }
 
@@ -27,7 +27,7 @@ messages-history_detail_screen =
     <b>Продукт:</b> { $product }
     <b>Провайдер:</b> { $provider }
     <b>Отримувач:</b> { $recipient }
-    <b>Сума:</b> <code>{ $amount } USD</code>
+    <b>Сума:</b> <code>{ $amount } { $currency }</code>
 
     <blockquote expandable><b>Технічні деталі</b>
     <b>Створено:</b> { $created }

@@ -13,4 +13,4 @@ messages-promo_apply_failed =
     <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Не вдалося активувати промокод. Спробуй пізніше.</blockquote>
 
 messages-promo_applied =
-    <blockquote><tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Промокод активовано. Зараховано: <b>{ $amount } USD</b>.</blockquote>
+    <blockquote><tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Промокод активовано. Зараховано: <b>{ $amount } { $currency }</b>.</blockquote>

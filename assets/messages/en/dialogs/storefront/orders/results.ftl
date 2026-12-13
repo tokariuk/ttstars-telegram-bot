@@ -1,11 +1,11 @@
 messages-order_result_completed_topup =
     <tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Balance top-up completed.
-    Credited: <mark>{ $amount } USD</mark>
+    Credited: <mark>{ $amount } { $currency }</mark>
 
 messages-order_result_completed_gift =
     <tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Telegram gift sent.
     Recipient ID: <code>{ $recipient_user_id }</code>
-    Amount: <mark>{ $amount_usd } USD</mark>
+    Amount: <mark>{ $amount_usd } { $currency }</mark>
 
 messages-order_result_completed_premium =
     <tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Telegram Premium gift sent.
@@ -23,12 +23,12 @@ messages-order_result_failed_topup =
 
 messages-order_result_failed_gift =
     <tg-emoji emoji-id="5382282191612978286">❓</tg-emoji> Payment is confirmed, but gift delivery did not finish.
-    <tg-emoji emoji-id="5381926933393085632">💰</tg-emoji> Refunded to your balance: <mark>{ $amount_usd } USD</mark>.
+    <tg-emoji emoji-id="5381926933393085632">💰</tg-emoji> Refunded to your balance: <mark>{ $amount_usd } { $currency }</mark>.
 
 messages-order_result_failed_premium =
     <tg-emoji emoji-id="5382282191612978286">❓</tg-emoji> Payment is confirmed, but Premium delivery did not finish.
-    <tg-emoji emoji-id="5381926933393085632">💰</tg-emoji> Refunded to your balance: <mark>{ $amount_usd } USD</mark>.
+    <tg-emoji emoji-id="5381926933393085632">💰</tg-emoji> Refunded to your balance: <mark>{ $amount_usd } { $currency }</mark>.
 
 messages-order_result_failed_stars =
     <tg-emoji emoji-id="5382282191612978286">❓</tg-emoji> Payment is confirmed, but stars delivery did not finish.
-    <tg-emoji emoji-id="5381926933393085632">💰</tg-emoji> Refunded to your balance: <mark>{ $amount_usd } USD</mark>.
+    <tg-emoji emoji-id="5381926933393085632">💰</tg-emoji> Refunded to your balance: <mark>{ $amount_usd } { $currency }</mark>.

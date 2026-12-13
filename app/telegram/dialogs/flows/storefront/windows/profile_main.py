@@ -16,6 +16,7 @@ from app.telegram.dialogs.common.premium_emoji import (
 from ..getters import profile_getter
 from ..handlers import (
     show_checks,
+    show_currency,
     show_history,
     show_menu,
     show_promo,
@@ -26,6 +27,7 @@ from ..ids import (
     STOREFRONT_BACK_TO_MENU_BUTTON_ID,
     STOREFRONT_OPEN_CHECKS_BUTTON_ID,
     STOREFRONT_OPEN_HISTORY_BUTTON_ID,
+    STOREFRONT_OPEN_PROFILE_CURRENCY_BUTTON_ID,
     STOREFRONT_OPEN_PROMO_BUTTON_ID,
     STOREFRONT_OPEN_REFERRALS_BUTTON_ID,
     STOREFRONT_OPEN_TOPUP_BUTTON_ID,
@@ -65,6 +67,11 @@ profile_window: Window = Window(
         id=STOREFRONT_OPEN_HISTORY_BUTTON_ID,
         on_click=show_history,
         style=Style(emoji_id=DOCUMENT_EMOJI_ID),
+    ),
+    Button(
+        Format("{currency_button_text}"),
+        id=STOREFRONT_OPEN_PROFILE_CURRENCY_BUTTON_ID,
+        on_click=show_currency,
     ),
     Button(
         Format("{back_button_text}"),

@@ -8,8 +8,8 @@ from aiogram_dialog import DialogManager
 
 from app.enums.stars_sell_order import StarsSellOrderStatus, StarsSellPayoutMethod
 from app.services.crud.stars_sell_order import detect_payout_method
-from app.stars import price_usd_for_cents
-from app.telegram.dialogs.common import get_i18n, get_user
+from app.services.display_money import display_money_for_user
+from app.telegram.dialogs.common import get_i18n
 from app.telegram.html import escape_text, safe_diagnostic
 from app.utils.time import datetime_now
 
@@ -22,7 +22,7 @@ from ..handlers.shared import (
     stars_sell_payout_method,
     stars_sell_wallet,
 )
-from .common import banner_url, consume_notice
+from .common import banner_url, consume_notice, current_user
 
 STARS_SELL_HISTORY_PAGE_SIZE: Final[int] = 6
 _INVISIBLE_BUTTON_TEXT: Final[str] = "\u200b"
@@ -86,9 +86,17 @@ def _payout_method_text(
 
 async def stars_sell_menu_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
     service = stars_sell_order_service(dialog_manager)
+    money = await display_money_for_user(
+        stars_order_service=dialog_manager.middleware_data["stars_order_service"],
+        user=user,
+    )
     text = str(
-        i18n.messages.stars_sell_menu_screen(rate_usd=_decimal_to_text(service.usd_per_star))
+        i18n.messages.stars_sell_menu_screen(
+            rate_usd=money.format_unit_rate(service.usd_per_star),
+            currency=money.currency,
+        )
     )
     notice = consume_notice(dialog_manager)
     if notice:
@@ -144,7 +152,12 @@ async def stars_sell_wallet_getter(dialog_manager: DialogManager, **_: Any) -> d
 
 async def stars_sell_payment_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
     service = stars_sell_order_service(dialog_manager)
+    money = await display_money_for_user(
+        stars_order_service=dialog_manager.middleware_data["stars_order_service"],
+        user=user,
+    )
     selected_count = stars_sell_count(dialog_manager)
     wallet = stars_sell_wallet(dialog_manager)
     quote = (
@@ -159,7 +172,8 @@ async def stars_sell_payment_getter(dialog_manager: DialogManager, **_: Any) -> 
     text = str(
         i18n.messages.stars_sell_payment_screen(
             stars_count=quote.stars_count,
-            payout_amount=price_usd_for_cents(quote.payout_amount_cents),
+            payout_amount=money.format(quote.payout_amount_cents),
+            currency=money.currency,
             wallet=wallet_text,
             method=_payout_method_text(dialog_manager=dialog_manager, method=payout_method),
             hold_days_text=hold_days_text,
@@ -183,7 +197,11 @@ async def stars_sell_payment_getter(dialog_manager: DialogManager, **_: Any) -> 
 async def stars_sell_history_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
     service = stars_sell_order_service(dialog_manager)
-    user = get_user(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
+    money = await display_money_for_user(
+        stars_order_service=dialog_manager.middleware_data["stars_order_service"],
+        user=user,
+    )
     page = stars_sell_history_page(dialog_manager)
 
     orders, has_next, total_pages = await service.list_recent_page(
@@ -208,7 +226,8 @@ async def stars_sell_history_getter(dialog_manager: DialogManager, **_: Any) -> 
                     order_id=order.id,
                     status=_status_text_for_order(dialog_manager=dialog_manager, order=order),
                     stars_count=order.stars_count,
-                    payout_amount=price_usd_for_cents(order.payout_amount_cents),
+                    payout_amount=money.format(order.payout_amount_cents),
+                    currency=money.currency,
                 )
             ),
         }
@@ -248,7 +267,11 @@ async def stars_sell_history_details_getter(
 ) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
     service = stars_sell_order_service(dialog_manager)
-    user = get_user(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
+    money = await display_money_for_user(
+        stars_order_service=dialog_manager.middleware_data["stars_order_service"],
+        user=user,
+    )
     selected_id = stars_sell_history_selected_order_id(dialog_manager)
 
     order = None
@@ -264,7 +287,8 @@ async def stars_sell_history_details_getter(
                 order_id=order.id,
                 status=_status_text_for_order(dialog_manager=dialog_manager, order=order),
                 stars_count=order.stars_count,
-                payout_amount=price_usd_for_cents(order.payout_amount_cents),
+                payout_amount=money.format(order.payout_amount_cents),
+                currency=money.currency,
                 wallet=escape_text(order.payout_wallet),
                 method=_payout_method_text(
                     dialog_manager=dialog_manager,

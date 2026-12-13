@@ -1,6 +1,6 @@
-messages-check_item_button = #{ $check_id } · { $stars } Stars · { $amount } USD
+messages-check_item_button = #{ $check_id } · { $stars } Stars · { $amount } { $currency }
 
-messages-check_history_item_button = #{ $check_id } · { $status } · { $stars } Stars · { $amount } USD
+messages-check_history_item_button = #{ $check_id } · { $status } · { $stars } Stars · { $amount } { $currency }
 
 messages-check_claim_username_any = Anyone
 
@@ -49,7 +49,7 @@ messages-checks_create_password_screen =
 messages-checks_create_confirm_screen =
     <blockquote><b><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Create Check · Step 4/4</b></blockquote>
 
-    <b>Amount:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } USD</code>)
+    <b>Amount:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } { $currency }</code>)
     <b>Recipient:</b> <code>{ $claim_username }</code>
     <b>Password:</b> <code>{ $has_password }</code>
 
@@ -59,7 +59,7 @@ messages-check_detail_not_found =
 messages-check_detail_screen =
     <blockquote><b><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Check #{ $check_id }</b></blockquote>
 
-    <b>Amount:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } USD</code>)
+    <b>Amount:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } { $currency }</code>)
     <b>Recipient:</b> <code>{ $claim_username }</code>
     <b>Password:</b> <code>{ $has_password }</code>
     <b>Created:</b> { $created }
@@ -70,7 +70,7 @@ messages-check_history_detail_screen =
     <blockquote><b><tg-emoji emoji-id="5382065781095830261">📄</tg-emoji> Check History #{ $check_id }</b></blockquote>
 
     <b>Status:</b> <code>{ $status }</code>
-    <b>Amount:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } USD</code>)
+    <b>Amount:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } { $currency }</code>)
     <b>Recipient:</b> <code>{ $claim_username }</code>
     <b>Password:</b> <code>{ $has_password }</code>
 
@@ -187,13 +187,13 @@ messages-check_creator_claimed =
 
     <table bordered compact>
     <tr><td>Recipient</td><td><b>{ $claimer }</b></td></tr>
-    <tr><th>Amount</th><td><mark>{ $stars } Stars</mark> · { $amount } USD</td></tr>
+    <tr><th>Amount</th><td><mark>{ $stars } Stars</mark> · { $amount } { $currency }</td></tr>
     </table>
 
 messages-check_claim_password_required_screen =
     <blockquote><b><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Check Redemption</b></blockquote>
 
-    <b>Amount:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } USD</code>)
+    <b>Amount:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<code>{ $amount } { $currency }</code>)
     Send password.
 
 messages-check_inline_help_title = Stars Check
@@ -207,22 +207,22 @@ messages-check_inline_help_message =
 
 messages-check_inline_create_title = Send { $stars } Stars
 
-messages-check_inline_create_description = Share check for { $amount } USD
+messages-check_inline_create_description = Share check for { $amount } { $currency }
 
 messages-check_inline_placeholder =
     <blockquote><b><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Check · Processing</b></blockquote>
 
-    <b>Creating check:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> · <code>{ $amount } USD</code>…
+    <b>Creating check:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> · <code>{ $amount } { $currency }</code>…
 
-messages-check_inline_card_message = <a href="{ $image_url }">&#8205;</a><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Check for <b>{ $stars }</b> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<b>{ $amount } USD</b>) for <code>{ $target }</code>.
+messages-check_inline_card_message = <a href="{ $image_url }">&#8205;</a><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Check for <b>{ $stars }</b> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<b>{ $amount } { $currency }</b>) for <code>{ $target }</code>.
 
-messages-check_inline_card_message_any = <a href="{ $image_url }">&#8205;</a><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Check for <b>{ $stars }</b> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<b>{ $amount } USD</b>).
+messages-check_inline_card_message_any = <a href="{ $image_url }">&#8205;</a><tg-emoji emoji-id="5382212574488075316">🧾</tg-emoji> Check for <b>{ $stars }</b> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji> (<b>{ $amount } { $currency }</b>).
 
 messages-check_inline_received_button = Claimed
 
 messages-check_inline_share_title = Share check for { $stars } Stars
 
-messages-check_inline_share_description = Amount: { $amount } USD
+messages-check_inline_share_description = Amount: { $amount } { $currency }
 
 messages-check_inline_not_found_title = Check unavailable
 
@@ -230,13 +230,13 @@ messages-check_inline_not_found_description = Check not found or already inactiv
 
 messages-check_inline_not_enough_title = Not enough balance
 
-messages-check_inline_not_enough_description = Have { $current } USD, need { $required } USD
+messages-check_inline_not_enough_description = Have { $current } { $currency }, need { $required } { $currency }
 
 messages-check_inline_not_enough_message =
     <blockquote><b><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Not enough balance</b></blockquote>
 
-    <b>Current balance:</b> <code>{ $current } USD</code>
-    <b>Required for check:</b> <code>{ $required } USD</code>
+    <b>Current balance:</b> <code>{ $current } { $currency }</code>
+    <b>Required for check:</b> <code>{ $required } { $currency }</code>
 
 messages-check_inline_draft_missing = Check draft unavailable. Create a new check via inline.
 

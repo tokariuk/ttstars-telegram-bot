@@ -5,6 +5,7 @@ from typing import Any
 from aiogram_dialog import DialogManager
 
 from app.enums.stars_order import StarsPaymentProvider
+from app.services.display_money import display_money_for_user
 from app.stars import get_premium_pack
 from app.telegram.html import username
 
@@ -19,7 +20,6 @@ from .common import (
     monobank_pay_configured,
     payment_button_text,
     platega_pay_configured,
-    price_usd_for_cents,
     provider_meets_min_payment_amount,
     selected_premium_months,
     ton_pay_configured,
@@ -29,6 +29,9 @@ from .common import (
 
 async def premium_plans_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
+    service = dialog_manager.middleware_data["stars_order_service"]
+    money = await display_money_for_user(stars_order_service=service, user=user)
     selected_months = selected_premium_months(dialog_manager)
     selected_pack = get_premium_pack(months=selected_months)
     pack_3 = get_premium_pack(months=3)
@@ -39,11 +42,12 @@ async def premium_plans_getter(dialog_manager: DialogManager, **_: Any) -> dict[
     text = str(
         i18n.messages.premium_plans_screen(
             selected_months=selected_pack.months,
-            selected_amount=selected_pack.price_usd,
-            amount_3=pack_3.price_usd,
-            amount_6=pack_6.price_usd,
-            amount_12=pack_12.price_usd,
+            selected_amount=money.format(selected_pack.price_cents),
+            amount_3=money.format(pack_3.price_cents),
+            amount_6=money.format(pack_6.price_cents),
+            amount_12=money.format(pack_12.price_cents),
             recipient=username(recipient),
+            currency=money.currency,
         )
     )
     notice = consume_notice(dialog_manager)
@@ -52,9 +56,18 @@ async def premium_plans_getter(dialog_manager: DialogManager, **_: Any) -> dict[
     return {
         "text": text,
         "banner_url": banner_url(dialog_manager, "premium"),
-        "plan_3_text": i18n.buttons.premium_plan_3(amount=pack_3.price_usd),
-        "plan_6_text": i18n.buttons.premium_plan_6(amount=pack_6.price_usd),
-        "plan_12_text": i18n.buttons.premium_plan_12(amount=pack_12.price_usd),
+        "plan_3_text": i18n.buttons.premium_plan_3(
+            amount=money.format(pack_3.price_cents),
+            currency=money.currency,
+        ),
+        "plan_6_text": i18n.buttons.premium_plan_6(
+            amount=money.format(pack_6.price_cents),
+            currency=money.currency,
+        ),
+        "plan_12_text": i18n.buttons.premium_plan_12(
+            amount=money.format(pack_12.price_cents),
+            currency=money.currency,
+        ),
         "change_recipient_text": i18n.buttons.change_recipient(),
         "back_button_text": i18n.buttons.back_to_menu(),
     }
@@ -62,6 +75,9 @@ async def premium_plans_getter(dialog_manager: DialogManager, **_: Any) -> dict[
 
 async def premium_recipient_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
+    service = dialog_manager.middleware_data["stars_order_service"]
+    money = await display_money_for_user(stars_order_service=service, user=user)
     months = selected_premium_months(dialog_manager)
     pack = get_premium_pack(months=months)
     recipient_raw = dialog_manager.dialog_data.get(PREMIUM_RECIPIENT_USERNAME_KEY)
@@ -69,8 +85,9 @@ async def premium_recipient_getter(dialog_manager: DialogManager, **_: Any) -> d
     text = str(
         i18n.messages.premium_recipient_screen(
             months=pack.months,
-            amount=pack.price_usd,
+            amount=money.format(pack.price_cents),
             recipient=username(recipient),
+            currency=money.currency,
         )
     )
     notice = consume_notice(dialog_manager)
@@ -88,6 +105,8 @@ async def premium_recipient_getter(dialog_manager: DialogManager, **_: Any) -> d
 async def premium_payment_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
     user = await current_user(dialog_manager=dialog_manager)
+    service = dialog_manager.middleware_data["stars_order_service"]
+    money = await display_money_for_user(stars_order_service=service, user=user)
 
     months = selected_premium_months(dialog_manager)
     pack = get_premium_pack(months=months)
@@ -97,9 +116,10 @@ async def premium_payment_getter(dialog_manager: DialogManager, **_: Any) -> dic
     text = str(
         i18n.messages.premium_payment_screen(
             months=pack.months,
-            amount=pack.price_usd,
+            amount=money.format(pack.price_cents),
             recipient=username(recipient),
-            balance=price_usd_for_cents(user.balance_cents),
+            balance=money.format(user.balance_cents),
+            currency=money.currency,
         )
     )
     notice = consume_notice(dialog_manager)
@@ -181,42 +201,49 @@ async def premium_payment_getter(dialog_manager: DialogManager, **_: Any) -> dic
             provider=StarsPaymentProvider.CRYPTO_BOT,
             base_text=str(i18n.buttons.pay_crypto()),
             net_amount_cents=pack.price_cents,
+            money=money,
         ),
         "pay_platega_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.PLATEGA_PAY,
             base_text=str(i18n.buttons.pay_platega()),
             net_amount_cents=pack.price_cents,
+            money=money,
         ),
         "pay_monobank_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.MONOBANK_PAY,
             base_text=str(i18n.buttons.pay_monobank()),
             net_amount_cents=pack.price_cents,
+            money=money,
         ),
         "pay_ton_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.TON_PAY,
             base_text=str(i18n.buttons.pay_ton()),
             net_amount_cents=pack.price_cents,
+            money=money,
         ),
         "pay_lzt_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.LZT_PAY,
             base_text=str(i18n.buttons.pay_lzt()),
             net_amount_cents=pack.price_cents,
+            money=money,
         ),
         "pay_heleket_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.HELEKET_PAY,
             base_text=str(i18n.buttons.pay_heleket()),
             net_amount_cents=pack.price_cents,
+            money=money,
         ),
         "pay_xrocket_text": payment_button_text(
             dialog_manager,
             provider=StarsPaymentProvider.XROCKET_PAY,
             base_text=str(i18n.buttons.pay_xrocket()),
             net_amount_cents=pack.price_cents,
+            money=money,
         ),
         "change_recipient_text": i18n.buttons.change_recipient(),
         "back_plans_text": i18n.buttons.back_to_premium_plans(),

@@ -5,8 +5,8 @@ messages-referral_screen =
 
     <tg-emoji emoji-id="5382283505872967732">🔗</tg-emoji> <b>Link:</b> <code>{ $link }</code>
 
-    <b>Referral balance:</b> <code>{ $balance } USD</code>
-    <b>Total earned:</b> <code>{ $earned } USD</code>
+    <b>Referral balance:</b> <code>{ $balance } { $currency }</code>
+    <b>Total earned:</b> <code>{ $earned } { $currency }</code>
 
     <tg-emoji emoji-id="5382107098681220386">👥</tg-emoji> <b>Total referrals:</b> <b>{ $total }</b>
     ├ Level 1 ({ $percent1 }%): <b>{ $level1 }</b>
@@ -40,18 +40,18 @@ messages-referral_detail_not_found =
 messages-referral_withdraw_screen =
     <blockquote><b><tg-emoji emoji-id="5381926933393085632">👛</tg-emoji> Withdraw Referral Balance</b></blockquote>
 
-    Send the amount in USD you want to withdraw.
+    Send the amount in { $currency } you want to withdraw.
 
-    <b>Available:</b> <code>{ $balance } USD</code>
+    <b>Available:</b> <code>{ $balance } { $currency }</code>
 
 messages-referral_withdraw_invalid_amount =
-    <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Amount must be between <b>{ $min_amount }</b> and <b>{ $max_amount } USD</b>.</blockquote>
+    <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Amount must be between <b>{ $min_amount }</b> and <b>{ $max_amount } { $currency }</b>.</blockquote>
 
 messages-referral_withdraw_empty =
     <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Referral balance is empty.</blockquote>
 
 messages-referral_withdraw_done =
-    <blockquote><tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Credited to main balance: <b>{ $amount } USD</b>.</blockquote>
+    <blockquote><tg-emoji emoji-id="5382230286933205157">✅</tg-emoji> Credited to main balance: <b>{ $amount } { $currency }</b>.</blockquote>
 
 messages-referral_unavailable =
     <blockquote><tg-emoji emoji-id="5381889309479574958">⚠️</tg-emoji> Referral data is temporarily unavailable.</blockquote>

@@ -9,7 +9,8 @@ from aiogram_dialog import DialogManager
 from app.enums.check import CheckStatus
 from app.models.dto.check import CheckDto
 from app.services.crud.check import CheckService
-from app.stars import MAX_STARS_COUNT, MIN_STARS_COUNT, get_stars_pack, price_usd_for_cents
+from app.services.display_money import DisplayMoney, display_money_for_user
+from app.stars import MAX_STARS_COUNT, MIN_STARS_COUNT, get_stars_pack
 from app.telegram.dialogs.flows.storefront.handlers.shared import (
     check_service,
     checks_create_claim_password,
@@ -30,7 +31,6 @@ from .common import (
     consume_notice,
     current_user,
     get_i18n,
-    get_user,
     secret_code_view,
 )
 
@@ -52,23 +52,25 @@ def _format_tg_time(value: datetime | None, *, fmt: str = "dt") -> str:
     return f'<tg-time unix="{unix}" format="{fmt}">{fallback}</tg-time>'
 
 
-def _check_item_button_text(i18n: Any, *, check: CheckDto) -> str:
+def _check_item_button_text(i18n: Any, *, check: CheckDto, money: DisplayMoney) -> str:
     return str(
         i18n.messages.check_item_button(
             check_id=check.id,
             stars=check.stars_count,
-            amount=price_usd_for_cents(check.amount_cents),
+            amount=money.format(check.amount_cents),
+            currency=money.currency,
         )
     )
 
 
-def _check_history_item_button_text(i18n: Any, *, check: CheckDto) -> str:
+def _check_history_item_button_text(i18n: Any, *, check: CheckDto, money: DisplayMoney) -> str:
     return str(
         i18n.messages.check_history_item_button(
             check_id=check.id,
             status=_check_status_label(i18n=i18n, status=check.status),
             stars=check.stars_count,
-            amount=price_usd_for_cents(check.amount_cents),
+            amount=money.format(check.amount_cents),
+            currency=money.currency,
         )
     )
 
@@ -126,7 +128,11 @@ def _check_claim_code(dialog_manager: DialogManager) -> str | None:
 
 async def checks_list_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
-    user = get_user(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
+    money = await display_money_for_user(
+        stars_order_service=dialog_manager.middleware_data["stars_order_service"],
+        user=user,
+    )
     service = check_service(dialog_manager=dialog_manager)
     page = checks_page(dialog_manager)
 
@@ -147,7 +153,7 @@ async def checks_list_getter(dialog_manager: DialogManager, **_: Any) -> dict[st
     items = [
         {
             "id": str(check.id),
-            "button_text": _check_item_button_text(i18n=i18n, check=check),
+            "button_text": _check_item_button_text(i18n=i18n, check=check, money=money),
         }
         for check in checks
     ]
@@ -188,6 +194,10 @@ async def checks_list_getter(dialog_manager: DialogManager, **_: Any) -> dict[st
 async def checks_details_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
     user = await current_user(dialog_manager=dialog_manager)
+    money = await display_money_for_user(
+        stars_order_service=dialog_manager.middleware_data["stars_order_service"],
+        user=user,
+    )
     service = check_service(dialog_manager=dialog_manager)
     selected_id = selected_check_id(dialog_manager)
     check = None
@@ -210,7 +220,8 @@ async def checks_details_getter(dialog_manager: DialogManager, **_: Any) -> dict
             i18n.messages.check_detail_screen(
                 check_id=check.id,
                 stars=check.stars_count,
-                amount=price_usd_for_cents(check.amount_cents),
+                amount=money.format(check.amount_cents),
+                currency=money.currency,
                 claim_username=_claim_username_view(i18n=i18n, username=check.claim_username),
                 has_password=_password_view(
                     i18n=i18n,
@@ -238,7 +249,11 @@ async def checks_details_getter(dialog_manager: DialogManager, **_: Any) -> dict
 
 async def checks_history_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
-    user = get_user(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
+    money = await display_money_for_user(
+        stars_order_service=dialog_manager.middleware_data["stars_order_service"],
+        user=user,
+    )
     service = check_service(dialog_manager=dialog_manager)
     page = checks_history_page(dialog_manager)
 
@@ -259,7 +274,7 @@ async def checks_history_getter(dialog_manager: DialogManager, **_: Any) -> dict
     items = [
         {
             "id": str(check.id),
-            "button_text": _check_history_item_button_text(i18n=i18n, check=check),
+            "button_text": _check_history_item_button_text(i18n=i18n, check=check, money=money),
         }
         for check in checks
     ]
@@ -297,6 +312,10 @@ async def checks_history_getter(dialog_manager: DialogManager, **_: Any) -> dict
 async def checks_history_details_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
     user = await current_user(dialog_manager=dialog_manager)
+    money = await display_money_for_user(
+        stars_order_service=dialog_manager.middleware_data["stars_order_service"],
+        user=user,
+    )
     service = check_service(dialog_manager=dialog_manager)
     selected_id = checks_history_selected_check_id(dialog_manager)
     check = None
@@ -316,7 +335,8 @@ async def checks_history_details_getter(dialog_manager: DialogManager, **_: Any)
                 check_id=check.id,
                 status=_check_status_label(i18n=i18n, status=check.status),
                 stars=check.stars_count,
-                amount=price_usd_for_cents(check.amount_cents),
+                amount=money.format(check.amount_cents),
+                currency=money.currency,
                 claim_username=_claim_username_view(i18n=i18n, username=check.claim_username),
                 has_password=_password_view(
                     i18n=i18n,
@@ -406,6 +426,11 @@ async def checks_create_password_getter(dialog_manager: DialogManager, **_: Any)
 
 async def checks_create_confirm_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
+    money = await display_money_for_user(
+        stars_order_service=dialog_manager.middleware_data["stars_order_service"],
+        user=user,
+    )
     stars_count = checks_create_stars_count(dialog_manager)
     claim_username = checks_create_claim_username(dialog_manager)
     claim_password = checks_create_claim_password(dialog_manager)
@@ -421,7 +446,8 @@ async def checks_create_confirm_getter(dialog_manager: DialogManager, **_: Any) 
         text = str(
             i18n.messages.checks_create_confirm_screen(
                 stars=pack.stars_count,
-                amount=pack.price_usd,
+                amount=money.format(pack.price_cents),
+                currency=money.currency,
                 claim_username=_claim_username_view(i18n=i18n, username=claim_username),
                 has_password=_password_view(i18n=i18n, has_password=bool(claim_password)),
             )
@@ -508,6 +534,11 @@ async def checks_edit_password_getter(dialog_manager: DialogManager, **_: Any) -
 
 async def checks_claim_password_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
+    money = await display_money_for_user(
+        stars_order_service=dialog_manager.middleware_data["stars_order_service"],
+        user=user,
+    )
     service = check_service(dialog_manager=dialog_manager)
     claim_code = _check_claim_code(dialog_manager)
     check = await service.get_by_code(code=claim_code) if claim_code else None
@@ -517,7 +548,8 @@ async def checks_claim_password_getter(dialog_manager: DialogManager, **_: Any) 
         text = str(
             i18n.messages.check_claim_password_required_screen(
                 stars=check.stars_count,
-                amount=price_usd_for_cents(check.amount_cents),
+                amount=money.format(check.amount_cents),
+                currency=money.currency,
             )
         )
     notice = consume_notice(dialog_manager)

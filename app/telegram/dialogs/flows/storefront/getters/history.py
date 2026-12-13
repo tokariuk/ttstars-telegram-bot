@@ -7,6 +7,7 @@ from aiogram_dialog import DialogManager
 
 from app.enums.stars_order import StarsOrderProductType
 from app.services.crud.stars_order import StarsOrderService
+from app.services.display_money import display_money_for_user
 from app.telegram.dialogs.flows.storefront.handlers.shared import (
     history_page,
     history_selected_order_id,
@@ -16,9 +17,8 @@ from app.telegram.html import username
 
 from .common import (
     banner_url,
+    current_user,
     get_i18n,
-    get_user,
-    price_usd_for_cents,
     product_label,
     provider_label,
     secret_code_view,
@@ -59,8 +59,9 @@ def _history_product_button_text(
 
 async def history_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
-    user = get_user(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
     stars_order_service: StarsOrderService = dialog_manager.middleware_data["stars_order_service"]
+    money = await display_money_for_user(stars_order_service=stars_order_service, user=user)
     page = history_page(dialog_manager)
 
     orders, has_next, total_pages = await stars_order_service.list_recent_page(
@@ -92,7 +93,8 @@ async def history_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, A
                             else order.stars_count
                         ),
                     ),
-                    amount=price_usd_for_cents(order.amount_cents),
+                    amount=money.format(order.amount_cents),
+                    currency=money.currency,
                 )
             ),
         }
@@ -123,8 +125,9 @@ async def history_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, A
 
 async def history_details_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
-    user = get_user(dialog_manager=dialog_manager)
+    user = await current_user(dialog_manager=dialog_manager)
     stars_order_service: StarsOrderService = dialog_manager.middleware_data["stars_order_service"]
+    money = await display_money_for_user(stars_order_service=stars_order_service, user=user)
     selected_order_id = history_selected_order_id(dialog_manager)
     order = None
     if selected_order_id is not None:
@@ -157,7 +160,8 @@ async def history_details_getter(dialog_manager: DialogManager, **_: Any) -> dic
                 provider=provider_label(i18n=i18n, provider=order.payment_provider),
                 product=product_label(i18n=i18n, order=order),
                 recipient=recipient,
-                amount=price_usd_for_cents(order.amount_cents),
+                amount=money.format(order.amount_cents),
+                currency=money.currency,
                 created=_format_tg_time(order.created_at),
                 paid=_format_tg_time(order.paid_at),
                 fulfilled=_format_tg_time(order.fulfilled_at),

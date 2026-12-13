@@ -19,6 +19,7 @@ class StorefrontSG(StatesGroup):
     topup_payment = State()
     calculator = State()
     profile = State()
+    profile_currency = State()
     checks_list = State()
     checks_details = State()
     checks_history = State()

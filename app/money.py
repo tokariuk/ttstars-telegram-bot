@@ -15,6 +15,13 @@ FIAT_MINOR_EXPONENTS: Final[dict[str, int]] = {
     "RUB": 2,
 }
 
+SUPPORTED_DISPLAY_CURRENCIES: Final[tuple[str, ...]] = ("USD", "UAH", "RUB")
+
+_LANGUAGE_DEFAULT_CURRENCY: Final[dict[str, str]] = {
+    "uk": "UAH",
+    "ru": "RUB",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class ProviderAmountQuote:
@@ -43,6 +50,24 @@ class ProviderAmountQuote:
 
 def fiat_minor_exponent(currency: str) -> int | None:
     return FIAT_MINOR_EXPONENTS.get((currency or "").strip().upper())
+
+
+def is_supported_display_currency(currency: str) -> bool:
+    return (currency or "").strip().upper() in SUPPORTED_DISPLAY_CURRENCIES
+
+
+def resolve_display_currency(*, currency: str | None, language: str | None) -> str:
+    """Pick the currency used for prices shown to a user.
+
+    An explicit profile choice wins. Without one, Ukrainian and Russian
+    accounts default to the currency of their usual payment rail.
+    """
+
+    normalized = (currency or "").strip().upper()
+    if normalized in SUPPORTED_DISPLAY_CURRENCIES:
+        return normalized
+    language_code = (language or "").strip().lower()
+    return _LANGUAGE_DEFAULT_CURRENCY.get(language_code, "USD")
 
 
 def to_minor_units(

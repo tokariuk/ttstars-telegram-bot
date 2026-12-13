@@ -3,7 +3,7 @@ messages-calculator_screen =
 
     Отправь количество Stars для расчёта суммы.
 
-    <b>Цена за 1 <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>:</b> <code>{ $star_price } USD</code>
+    <b>Цена за 1 <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>:</b> <code>{ $star_price } { $currency }</code>
     <b>Диапазон:</b> <code>{ $min_stars }</code> – <code>{ $max_stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
 
 messages-calculator_invalid =
@@ -11,4 +11,4 @@ messages-calculator_invalid =
 messages-calculator_result =
     <blockquote><b><tg-emoji emoji-id="5382230286933205157">⭐</tg-emoji> Результат расчёта:</b>
     • <b>Количество:</b> <code>{ $stars }</code> <tg-emoji emoji-id="5381819344462327797">⭐</tg-emoji>
-    • <b>Сумма:</b> <b>{ $amount } USD</b></blockquote>
+    • <b>Сумма:</b> <b>{ $amount } { $currency }</b></blockquote>

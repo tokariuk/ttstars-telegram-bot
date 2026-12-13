@@ -4,6 +4,7 @@ from typing import Any
 
 from aiogram_dialog import DialogManager
 
+from app.services.display_money import display_money_for_user
 from app.telegram.html import link
 
 from .common import (
@@ -11,17 +12,19 @@ from .common import (
     consume_notice,
     current_user,
     get_i18n,
-    price_usd_for_cents,
 )
 
 
 async def menu_getter(dialog_manager: DialogManager, **_: Any) -> dict[str, Any]:
     i18n = get_i18n(dialog_manager=dialog_manager)
     user = await current_user(dialog_manager=dialog_manager)
+    service = dialog_manager.middleware_data["stars_order_service"]
+    money = await display_money_for_user(stars_order_service=service, user=user)
     text = str(
         i18n.messages.greeting(
             name=link(user.name, user.url),
-            balance=price_usd_for_cents(user.balance_cents),
+            balance=money.format(user.balance_cents),
+            currency=money.currency,
         )
     )
     notice = consume_notice(dialog_manager)

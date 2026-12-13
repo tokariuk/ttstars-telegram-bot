@@ -12,6 +12,7 @@ class UserDto(ActiveRecordModel):
     name: str
     language: str
     language_code: Optional[str] = None
+    currency: Optional[str] = None
     balance_cents: int = 0
     referral_balance_cents: int = 0
     referral_earned_cents: int = 0

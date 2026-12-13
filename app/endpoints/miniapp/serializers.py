@@ -14,7 +14,7 @@ from app.models.dto.miniapp import (
 from app.models.dto.stars_order import StarsOrderDto
 from app.models.dto.stars_sell_order import StarsSellOrderDto
 from app.models.dto.user import UserDto
-from app.money import format_minor_units, format_rate
+from app.money import format_minor_units, format_rate, resolve_display_currency
 from app.services.crud import CheckService, StarsOrderService
 from app.services.crud.stars_order import PaymentCheckResult
 from app.services.crud.stars_order_support.pricing import payer_total_minor
@@ -28,6 +28,7 @@ def build_user_response(user: UserDto) -> UserResponse:
         name=user.name,
         language=user.language,
         language_code=user.language_code,
+        currency=resolve_display_currency(currency=user.currency, language=user.language),
         balance_cents=user.balance_cents,
         balance_usd=price_usd_for_cents(user.balance_cents),
         referral_balance_cents=user.referral_balance_cents,

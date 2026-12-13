@@ -13,8 +13,12 @@ from app.models.dto.miniapp import (
     ReferralsResponse,
     ReferralWithdrawRequest,
     ReferralWithdrawResponse,
+    UpdateCurrencyRequest,
+    UserResponse,
 )
+from app.money import format_rate
 from app.services.crud import UserService
+from app.services.display_money import display_money_for_user
 from app.stars import price_usd_for_cents
 
 from ..deps import CurrentUser, StarsOrderServiceDep, UserServiceDep, resolve_bot_username
@@ -30,8 +34,14 @@ async def get_me(
     stars_order_service: StarsOrderServiceDep,
 ) -> MeResponse:
     stats = await stars_order_service.profile_stats(user_id=auth.user.id)
+    money = await display_money_for_user(
+        stars_order_service=stars_order_service,
+        user=auth.user,
+    )
     return MeResponse(
         user=build_user_response(auth.user),
+        display_currency=money.currency,
+        display_fx_rate=None if money.is_usd else format_rate(money.rate),
         stats=ProfileStatsResponse(
             total_stars_purchased=stats.total_stars_purchased,
             total_premiums_purchased=stats.total_premiums_purchased,
@@ -41,6 +51,24 @@ async def get_me(
             total_premiums_amount_usd=price_usd_for_cents(stats.total_premiums_amount_cents),
         ),
     )
+
+
+@router.patch("/currency", summary="Change the display currency")
+async def update_currency(
+    payload: UpdateCurrencyRequest,
+    auth: CurrentUser,
+    user_service: UserServiceDep,
+) -> UserResponse:
+    try:
+        updated = await user_service.set_currency(
+            user_id=auth.user.id,
+            currency=payload.currency,
+        )
+    except ValueError:
+        validation_error("Unsupported currency.")
+    if updated is None:
+        not_found("User was not found.")
+    return build_user_response(updated)
 
 
 @router.get("/referrals", summary="Referral program overview and members")

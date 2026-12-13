@@ -8,7 +8,7 @@ messages-history_list_empty_screen =
 
     No operations yet. Start with Stars, Premium, or a balance top-up from the main menu.
 
-messages-history_operation_button = #{ $order_id } · { $product } · { $amount } USD
+messages-history_operation_button = #{ $order_id } · { $product } · { $amount } { $currency }
 
 messages-history_page_indicator = { $current }/{ $total }
 
@@ -27,7 +27,7 @@ messages-history_detail_screen =
     <b>Product:</b> { $product }
     <b>Provider:</b> { $provider }
     <b>Recipient:</b> { $recipient }
-    <b>Amount:</b> <code>{ $amount } USD</code>
+    <b>Amount:</b> <code>{ $amount } { $currency }</code>
 
     <blockquote expandable><b>Technical details</b>
     <b>Created:</b> { $created }

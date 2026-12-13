@@ -37,7 +37,9 @@ from .navigation_history import (
     show_history_page_info,
 )
 from .navigation_menu import (
+    set_currency,
     show_calculator,
+    show_currency,
     show_faq,
     show_menu,
     show_profile,
@@ -75,6 +77,7 @@ from .navigation_stars_sell import (
 )
 
 __all__ = [
+    "TOPUP_FROM_PROFILE_KEY",
     "checks_history_next_page",
     "checks_history_prev_page",
     "checks_next_page",
@@ -91,6 +94,7 @@ __all__ = [
     "open_stars_sell_history_order",
     "referrals_next_page",
     "referrals_prev_page",
+    "set_currency",
     "show_calculator",
     "show_checks",
     "show_checks_create_confirm",
@@ -106,6 +110,7 @@ __all__ = [
     "show_checks_history_page_info",
     "show_checks_page_info",
     "show_checks_settings",
+    "show_currency",
     "show_faq",
     "show_history",
     "show_history_list",
@@ -133,5 +138,4 @@ __all__ = [
     "stars_sell_history_next_page",
     "stars_sell_history_prev_page",
     "withdraw_referral_balance",
-    "TOPUP_FROM_PROFILE_KEY",
 ]
