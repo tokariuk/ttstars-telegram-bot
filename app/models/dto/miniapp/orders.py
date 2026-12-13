@@ -45,6 +45,13 @@ class OrderResponse(PydanticModel):
     checkout_total_cents: int
     checkout_total_usd: str
     checkout_fee_percent: str
+    payment_amount_minor: Optional[int] = None
+    payment_amount_text: Optional[str] = None
+    payment_total_minor: Optional[int] = None
+    payment_total_text: Optional[str] = None
+    fx_rate: Optional[str] = None
+    fx_rate_at: Optional[datetime] = None
+    fx_rate_source: Optional[str] = None
     checkout_url: Optional[str] = None
     provider_status: Optional[str] = None
     created_at: datetime
@@ -98,6 +105,16 @@ class QuoteResponse(PydanticModel):
     checkout_total_usd: str
     fee_percent: str
     fee_display: str
+    # Local-currency amount the provider will charge. Present for fiat
+    # providers (UAH/RUB) and ``None`` for crypto assets.
+    payment_amount_minor: Optional[int] = None
+    payment_amount_text: Optional[str] = None
+    # The payer total including fees charged on top by the provider.
+    payment_total_minor: Optional[int] = None
+    payment_total_text: Optional[str] = None
+    fx_rate: Optional[str] = None
+    fx_rate_at: Optional[datetime] = None
+    fx_rate_source: Optional[str] = None
 
 
 class PaymentCheckResponse(PydanticModel):

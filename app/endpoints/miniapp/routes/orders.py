@@ -4,7 +4,7 @@ from typing import Annotated, Optional
 
 from fastapi import APIRouter, Header, Query
 
-from app.enums.stars_order import StarsOrderProductType
+from app.enums.stars_order import StarsOrderProductType, StarsPaymentProvider
 from app.models.dto.miniapp import (
     CreatePremiumOrderRequest,
     CreateStarsOrderRequest,
@@ -17,6 +17,9 @@ from app.models.dto.miniapp import (
     RecipientValidateRequest,
     RecipientValidateResponse,
 )
+from app.money import ProviderAmountQuote, format_minor_units
+from app.services.crud import StarsOrderService
+from app.services.crud.stars_order_support.pricing import payer_total_minor
 from app.stars import normalize_recipient_username, price_usd_for_cents
 
 from ..deps import (
@@ -63,6 +66,26 @@ async def quote_order(
         provider=payload.provider,
         net_amount_cents=net_cents,
     )
+    payment_amount = await _preview_provider_amount(
+        stars_order_service=stars_order_service,
+        provider=payload.provider,
+        amount_cents=pricing.invoice_amount_cents,
+    )
+    payment_total_minor = None
+    payment_total_text = None
+    if payment_amount is not None:
+        payment_total_minor = payer_total_minor(
+            provider=payload.provider,
+            customer_total_cents=pricing.customer_total_cents,
+            currency=payment_amount.currency,
+            fx_rate=payment_amount.fx_rate,
+            provider_amount_minor=payment_amount.amount_minor,
+        )
+        if payment_total_minor is not None:
+            payment_total_text = format_minor_units(
+                minor=payment_total_minor,
+                currency=payment_amount.currency,
+            )
     return QuoteResponse(
         product_type=payload.product_type,
         provider=payload.provider,
@@ -73,7 +96,29 @@ async def quote_order(
         checkout_total_usd=price_usd_for_cents(pricing.customer_total_cents),
         fee_percent=pricing.fee_percent_text,
         fee_display=fee_display,
+        payment_amount_minor=payment_amount.amount_minor if payment_amount else None,
+        payment_amount_text=payment_amount.amount_text if payment_amount else None,
+        payment_total_minor=payment_total_minor,
+        payment_total_text=payment_total_text,
+        fx_rate=payment_amount.fx_rate_text if payment_amount else None,
+        fx_rate_at=payment_amount.fx_rate_at if payment_amount else None,
+        fx_rate_source=payment_amount.fx_rate_source if payment_amount else None,
     )
+
+
+async def _preview_provider_amount(
+    *,
+    stars_order_service: StarsOrderService,
+    provider: StarsPaymentProvider,
+    amount_cents: int,
+) -> ProviderAmountQuote | None:
+    try:
+        return await stars_order_service.preview_provider_amount(
+            provider=provider,
+            amount_cents=amount_cents,
+        )
+    except Exception:  # a rate source being down must not break the quote
+        return None
 
 
 @router.post("/stars", summary="Create a Stars purchase order")

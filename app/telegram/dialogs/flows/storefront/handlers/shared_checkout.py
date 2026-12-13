@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import Any
 
 from aiogram.enums.button_style import ButtonStyle
@@ -14,7 +13,9 @@ from aiogram_dialog import DialogManager
 
 from app.enums.stars_order import StarsOrderProductType, StarsPaymentProvider
 from app.models.dto.stars_order import StarsOrderDto
+from app.money import fiat_minor_exponent, format_minor_units
 from app.services.crud.stars_order import CheckoutPricing
+from app.services.crud.stars_order_support.pricing import payer_total_minor
 from app.stars import price_usd_for_cents
 from app.telegram.dialogs.common import get_i18n, get_user
 from app.telegram.dialogs.common.premium_emoji import CLOSE_EMOJI_ID, WALLET_EMOJI_ID
@@ -24,18 +25,32 @@ from app.telegram.keyboards.callback_data.order import CDOrderCheckoutCancel
 from .shared_services import stars_order_service
 
 
-def _format_uah_amount(amount_minor: int) -> str:
-    amount = (Decimal(amount_minor) / Decimal("100")).quantize(Decimal("0.01"))
-    return f"{amount:,.2f}".replace(",", " ")
-
-
 def _checkout_payment_amount(
     *,
     order: StarsOrderDto,
     pricing: CheckoutPricing,
 ) -> tuple[str, str]:
-    if order.payment_provider == StarsPaymentProvider.MONOBANK_PAY and order.provider_amount_minor:
-        return _format_uah_amount(int(order.provider_amount_minor)), "UAH"
+    currency = (order.payment_currency or "").strip().upper()
+    if fiat_minor_exponent(currency) is not None:
+        minor = payer_total_minor(
+            provider=order.payment_provider,
+            customer_total_cents=pricing.customer_total_cents,
+            currency=currency,
+            fx_rate=order.fx_rate,
+            provider_amount_minor=order.provider_amount_minor,
+        )
+        # Legacy Monobank orders predate the stored FX snapshot; their provider
+        # amount is still exact, so keep showing it.
+        if (
+            minor is None
+            and order.payment_provider == StarsPaymentProvider.MONOBANK_PAY
+            and order.provider_amount_minor
+        ):
+            minor = int(order.provider_amount_minor)
+        if minor is not None:
+            text = format_minor_units(minor=minor, currency=currency)
+            if text is not None:
+                return text, currency
     return price_usd_for_cents(pricing.customer_total_cents), "USD"
 
 

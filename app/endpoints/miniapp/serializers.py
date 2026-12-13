@@ -14,8 +14,10 @@ from app.models.dto.miniapp import (
 from app.models.dto.stars_order import StarsOrderDto
 from app.models.dto.stars_sell_order import StarsSellOrderDto
 from app.models.dto.user import UserDto
+from app.money import format_minor_units, format_rate
 from app.services.crud import CheckService, StarsOrderService
 from app.services.crud.stars_order import PaymentCheckResult
+from app.services.crud.stars_order_support.pricing import payer_total_minor
 from app.services.promo_codes import PromoCodeActivationInfo, PromoCodeInfo
 from app.stars import price_usd_for_cents
 
@@ -43,6 +45,13 @@ def build_order_response(
     order: StarsOrderDto,
 ) -> OrderResponse:
     pricing = stars_order_service.checkout_pricing_for_order(order=order)
+    payment_total_minor = payer_total_minor(
+        provider=order.payment_provider,
+        customer_total_cents=pricing.customer_total_cents,
+        currency=order.payment_currency,
+        fx_rate=order.fx_rate,
+        provider_amount_minor=order.provider_amount_minor,
+    )
     return OrderResponse(
         id=order.id,
         user_id=order.user_id,
@@ -59,6 +68,27 @@ def build_order_response(
         checkout_total_cents=pricing.customer_total_cents,
         checkout_total_usd=price_usd_for_cents(pricing.customer_total_cents),
         checkout_fee_percent=pricing.fee_percent_text,
+        payment_amount_minor=order.provider_amount_minor,
+        payment_amount_text=(
+            format_minor_units(
+                minor=order.provider_amount_minor,
+                currency=order.payment_currency,
+            )
+            if order.provider_amount_minor is not None
+            else None
+        ),
+        payment_total_minor=payment_total_minor,
+        payment_total_text=(
+            format_minor_units(
+                minor=payment_total_minor,
+                currency=order.payment_currency,
+            )
+            if payment_total_minor is not None
+            else None
+        ),
+        fx_rate=format_rate(order.fx_rate),
+        fx_rate_at=order.fx_rate_at,
+        fx_rate_source=order.fx_rate_source,
         checkout_url=order.checkout_url,
         provider_status=order.provider_status,
         created_at=order.created_at,
