@@ -12,6 +12,7 @@ from app.services.crud.stars_order_support.pricing import (
     format_amount,
     parse_money_cents,
     parse_percent,
+    payer_total_minor,
 )
 
 
@@ -112,6 +113,51 @@ class CheckoutPricingTests(unittest.TestCase):
         )
 
         self.assertEqual(text, "7.41%+$0.54")
+
+
+class PayerTotalTests(unittest.TestCase):
+    def test_on_top_fee_total_uses_the_customer_total(self) -> None:
+        total = payer_total_minor(
+            provider=StarsPaymentProvider.PLATEGA_PAY,
+            customer_total_cents=1_126,
+            currency="RUB",
+            fx_rate=Decimal("90"),
+            provider_amount_minor=100_000,
+        )
+
+        # 11.26 USD * 90 = 1013.4 RUB -> 1013.40 (rounded up).
+        self.assertEqual(total, 101_340)
+
+    def test_invoice_charged_total_uses_the_provider_amount(self) -> None:
+        total = payer_total_minor(
+            provider=StarsPaymentProvider.MONOBANK_PAY,
+            customer_total_cents=1_000,
+            currency="UAH",
+            fx_rate=Decimal("40"),
+            provider_amount_minor=40_000,
+        )
+
+        self.assertEqual(total, 40_000)
+
+    def test_missing_rate_or_fiat_currency_has_no_total(self) -> None:
+        self.assertIsNone(
+            payer_total_minor(
+                provider=StarsPaymentProvider.MONOBANK_PAY,
+                customer_total_cents=1_000,
+                currency="UAH",
+                fx_rate=None,
+                provider_amount_minor=40_000,
+            )
+        )
+        self.assertIsNone(
+            payer_total_minor(
+                provider=StarsPaymentProvider.CRYPTO_BOT,
+                customer_total_cents=1_000,
+                currency="USDT",
+                fx_rate=Decimal("1"),
+                provider_amount_minor=None,
+            )
+        )
 
 
 class PricingConfigurationTests(unittest.TestCase):

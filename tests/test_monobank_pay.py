@@ -72,6 +72,9 @@ class MonobankInvoiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(invoice.amount_minor, 40_000)
         self.assertEqual(invoice.currency, "UAH")
+        self.assertEqual(invoice.fx_rate, Decimal("40"))
+        self.assertEqual(invoice.fx_rate_source, "config")
+        self.assertIsNone(invoice.fx_rate_at)
         self.assertRegex(invoice.code, r"^TT[A-Z0-9]{6}$")
         self.assertIn("a=400.00", invoice.pay_url)
         self.assertIn(f"t={invoice.code}", invoice.pay_url)
@@ -83,6 +86,7 @@ class MonobankInvoiceTests(unittest.IsolatedAsyncioTestCase):
         invoice = await service.create_invoice(amount_usd="10")
 
         self.assertEqual(invoice.amount_minor, 41_300)
+        self.assertEqual(invoice.fx_rate, Decimal("41.234"))
         self.assertIn("a=413.00", invoice.pay_url)
 
     async def test_create_invoice_keeps_kopecks_when_rounding_disabled(self) -> None:
@@ -92,6 +96,17 @@ class MonobankInvoiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(invoice.amount_minor, 41_234)
         self.assertIn("a=412.34", invoice.pay_url)
+
+    async def test_preview_amount_reports_currency_and_rate(self) -> None:
+        service = _service(usd_to_uah_rate="41.234")
+
+        quote = await service.preview_amount(amount_usd="10")
+
+        self.assertEqual(quote.currency, "UAH")
+        self.assertEqual(quote.amount_major, Decimal("413"))
+        self.assertEqual(quote.amount_minor, 41_300)
+        self.assertEqual(quote.amount_text, "413.00")
+        self.assertEqual(quote.fx_rate_text, "41.234")
 
     async def test_unconfigured_service_rejects_invoice(self) -> None:
         service = _service(token="")
@@ -149,7 +164,7 @@ class MonobankTransferStatusTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status.status, "underpaid")
 
     async def test_small_currency_difference_within_tolerance_is_paid(self) -> None:
-        service = _service()
+        service = _service(amount_tolerance_percent="2")
         self._prime(service, [_transfer(amount_minor=39_600)])
 
         status = await service.get_transfer_status(
@@ -158,6 +173,18 @@ class MonobankTransferStatusTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertTrue(status.is_paid)
+
+    async def test_underpayment_is_rejected_by_default(self) -> None:
+        service = _service()
+        self._prime(service, [_transfer(amount_minor=39_600)])
+
+        status = await service.get_transfer_status(
+            code="TTABCDEF",
+            expected_amount_minor=40_000,
+        )
+
+        self.assertFalse(status.is_paid)
+        self.assertEqual(status.status, "underpaid")
 
     async def test_overpayment_is_paid(self) -> None:
         service = _service()
@@ -323,6 +350,17 @@ class MonobankWebhookAmountTests(unittest.TestCase):
 
         is_paid, status = service.webhook_payment_status(
             amount_minor=10_000,
+            expected_amount_minor=40_000,
+        )
+
+        self.assertFalse(is_paid)
+        self.assertEqual(status, "underpaid")
+
+    def test_rejects_small_underpayment_by_default(self) -> None:
+        service = _service()
+
+        is_paid, status = service.webhook_payment_status(
+            amount_minor=39_600,
             expected_amount_minor=40_000,
         )
 
