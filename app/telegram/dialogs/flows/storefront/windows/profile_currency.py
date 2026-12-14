@@ -5,7 +5,6 @@ from aiogram_dialog.widgets.style import Style
 from aiogram_dialog.widgets.text import Format
 
 from app.telegram.dialogs.common.premium_emoji import (
-    COINS_EMOJI_ID,
     LEFT_SQUARE_EMOJI_ID,
 )
 
@@ -27,19 +26,19 @@ profile_currency_window: Window = Window(
         Format("{currency_usd_text}"),
         id=STOREFRONT_SET_CURRENCY_USD_BUTTON_ID,
         on_click=set_currency,
-        style=Style(style=ButtonStyle.PRIMARY, emoji_id=COINS_EMOJI_ID),
+        style=Style(style=ButtonStyle.PRIMARY),
     ),
     Button(
         Format("{currency_uah_text}"),
         id=STOREFRONT_SET_CURRENCY_UAH_BUTTON_ID,
         on_click=set_currency,
-        style=Style(style=ButtonStyle.PRIMARY, emoji_id=COINS_EMOJI_ID),
+        style=Style(style=ButtonStyle.PRIMARY),
     ),
     Button(
         Format("{currency_rub_text}"),
         id=STOREFRONT_SET_CURRENCY_RUB_BUTTON_ID,
         on_click=set_currency,
-        style=Style(style=ButtonStyle.PRIMARY, emoji_id=COINS_EMOJI_ID),
+        style=Style(style=ButtonStyle.PRIMARY),
     ),
     Button(
         Format("{back_button_text}"),

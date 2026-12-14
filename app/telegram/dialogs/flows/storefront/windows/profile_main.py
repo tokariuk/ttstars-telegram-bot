@@ -73,7 +73,7 @@ profile_window: Window = Window(
         Format("{currency_button_text}"),
         id=STOREFRONT_OPEN_PROFILE_CURRENCY_BUTTON_ID,
         on_click=show_currency,
-        style=Style(style=ButtonStyle.PRIMARY, emoji_id=COINS_EMOJI_ID),
+        style=Style(emoji_id=COINS_EMOJI_ID),
     ),
     Button(
         Format("{back_button_text}"),
