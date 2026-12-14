@@ -64,16 +64,16 @@ profile_window: Window = Window(
         style=Style(style=ButtonStyle.PRIMARY, emoji_id=RECEIPT_EMOJI_ID),
     ),
     Button(
-        Format("{history_button_text}"),
-        id=STOREFRONT_OPEN_HISTORY_BUTTON_ID,
-        on_click=show_history,
-        style=Style(emoji_id=DOCUMENT_EMOJI_ID),
-    ),
-    Button(
         Format("{currency_button_text}"),
         id=STOREFRONT_OPEN_PROFILE_CURRENCY_BUTTON_ID,
         on_click=show_currency,
         style=Style(emoji_id=COINS_EMOJI_ID),
+    ),
+    Button(
+        Format("{history_button_text}"),
+        id=STOREFRONT_OPEN_HISTORY_BUTTON_ID,
+        on_click=show_history,
+        style=Style(emoji_id=DOCUMENT_EMOJI_ID),
     ),
     Button(
         Format("{back_button_text}"),
