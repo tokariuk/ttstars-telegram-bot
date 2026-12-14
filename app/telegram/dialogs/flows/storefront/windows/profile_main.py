@@ -5,6 +5,7 @@ from aiogram_dialog.widgets.style import Style
 from aiogram_dialog.widgets.text import Format
 
 from app.telegram.dialogs.common.premium_emoji import (
+    COINS_EMOJI_ID,
     DOCUMENT_EMOJI_ID,
     LEFT_SQUARE_EMOJI_ID,
     PLUS_EMOJI_ID,
@@ -72,6 +73,7 @@ profile_window: Window = Window(
         Format("{currency_button_text}"),
         id=STOREFRONT_OPEN_PROFILE_CURRENCY_BUTTON_ID,
         on_click=show_currency,
+        style=Style(style=ButtonStyle.PRIMARY, emoji_id=COINS_EMOJI_ID),
     ),
     Button(
         Format("{back_button_text}"),

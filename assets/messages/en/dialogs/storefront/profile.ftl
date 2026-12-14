@@ -10,7 +10,7 @@ messages-profile_screen =
     <b>Purchased Premium:</b> <code>{ $total_premiums }</code> months (<code>{ $total_premiums_usd } { $currency }</code>)
 
 messages-currency_screen =
-    <blockquote><b><tg-emoji emoji-id="5382268847149590875">👤</tg-emoji> Currency</b></blockquote>
+    <blockquote><b><tg-emoji emoji-id="5381951543555690355">🪙</tg-emoji> Currency</b></blockquote>
 
     Current currency: <code>{ $currency }</code>
     Prices and balances will be shown in the currency you pick.
